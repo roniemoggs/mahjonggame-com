@@ -11,6 +11,7 @@ export const routes = {
     // subpage routes if added later
     rules: 'rules',
     guide: 'guide',
+    'how-to-play': 'guide',
   },
 };
 
@@ -24,7 +25,8 @@ export const ui = {
     // Header & Navigation
     'nav.brand': '麻雀web',
     'nav.tagline': '無料オンライン麻雀',
-    'nav.showcase': '牌コンポーネント検証',
+    'nav.guide': 'ルール入門',
+    'nav.guideBadge': '超初心者',
     'nav.features': '特徴・機能',
     'nav.comparison': '競合比較と改善戦略',
     'nav.rules': 'ルール設定',
@@ -35,10 +37,6 @@ export const ui = {
     'hero.badge': 'Next-Gen Riichi Mahjong Engine v1.0',
     'hero.title': '麻雀web - 無料オンライン麻雀',
     'hero.desc': '伝統的な麻雀の奥深さと、最先端のモダンWeb技術（Astro 5 + React 19 + Tailwind v4）が融合。SVGベクター描画による本物の象牙牌の質感、スマホ・PC両対応の快適なUIを提供します。',
-
-    // Showcase Section
-    'showcase.title': '牌コンポーネント実機デモ（MahjongTile）',
-    'showcase.desc': '萬子・筒子・索子・字牌・赤ドラ・横倒し（リーチ・鳴き）・伏せ牌（裏向き）を完全サポート。',
 
     // Comparison Section
     'comparison.badge': '競合サイト（麻雀天聖 / web-jong.com）徹底分析＆差別化戦略',
@@ -98,7 +96,8 @@ export const ui = {
     // Header & Navigation
     'nav.brand': 'Mahjong Web',
     'nav.tagline': 'Free Online Mahjong',
-    'nav.showcase': 'Tile Engine Demo',
+    'nav.guide': 'How to Play',
+    'nav.guideBadge': 'Beginner',
     'nav.features': 'Features',
     'nav.comparison': 'Advantages & Comparison',
     'nav.rules': 'Rules & Settings',
@@ -109,10 +108,6 @@ export const ui = {
     'hero.badge': 'Next-Gen Riichi Mahjong Engine v1.0',
     'hero.title': 'Mahjong Web - Free Online Riichi Mahjong',
     'hero.desc': 'The timeless strategy of Japanese Riichi Mahjong powered by cutting-edge web tech (Astro 5 + React 19 + Tailwind v4). Experience lifelike ivory tile textures rendered in crisp vector SVG, crafted for seamless play on both PC and mobile.',
-
-    // Showcase Section
-    'showcase.title': 'Interactive Tile Engine Showcase (MahjongTile)',
-    'showcase.desc': 'Full vector support for Characters (Man), Dots (Pin), Bamboo (Sou), Honors (Jihai), Red Dora, rotated tiles (Riichi / Melds), and concealed face-down tiles.',
 
     // Comparison Section
     'comparison.badge': 'Competitive Analysis & Modern Mahjong Strategy',

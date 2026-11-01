@@ -1,468 +1,550 @@
 ---
 version: alpha
-name: Vercel Analysis
-description: An analysis of Vercel's design language — the Geist system, a stark black-on-near-white developer-platform aesthetic where a single ink tone carries every heading, CTA, and border, and the only color the page allows itself is a multi-stop mesh gradient (cyan / blue / violet / magenta / amber) confined to the hero. Geist Sans drives tightly-tracked display type, Geist Mono labels the technical eyebrows, and pill-shaped black buttons mark the marketing CTAs while 6px square buttons handle app and nav chrome.
+name: 1win Analysis & Web Design Guidelines
+description: An analysis of 1win's design language combined with modern web design & accessibility guidelines — a high-contrast, near-black casino & sportsbook aesthetic built on Inter and Japanese web-safe font stacks, vivid action green and electric blue accents, dense game-tile carousels, and strict WCAG 2.1 AA/AAA compliance for touch targets, contrast ratios, and keyboard navigation.
 
 colors:
-  primary: "#171717"
+  primary: "#00b24b"
+  primary-accessible: "#008f3c"
+  secondary: "#0075ff"
   on-primary: "#ffffff"
-  ink: "#171717"
-  body: "#4d4d4d"
-  mute: "#8f8f8f"
-  faint: "#a1a1a1"
-  hairline: "#ebebeb"
-  hairline-soft: "#f2f2f2"
-  canvas: "#fafafa"
-  canvas-elevated: "#ffffff"
-  link: "#0070f3"
-  link-deep: "#0761d1"
-  link-soft: "#d3e5ff"
-  error: "#ee0000"
-  error-deep: "#c50000"
-  warning: "#f5a623"
-  warning-soft: "#ffefcf"
-  warning-deep: "#ab570a"
-  violet: "#7928ca"
-  violet-soft: "#d8ccf1"
-  cyan: "#50e3c2"
-  cyan-soft: "#aaffec"
-  pink: "#ff0080"
-  magenta: "#eb367f"
-  gradient-develop-start: "#007cf0"
-  gradient-develop-end: "#00dfd8"
-  gradient-preview-start: "#7928ca"
-  gradient-preview-end: "#ff0080"
-  gradient-ship-start: "#ff4d4d"
-  gradient-ship-end: "#f9cb28"
+  on-primary-dark: "#000000"
+  canvas: "#141415"
+  surface: "#2e3035"
+  surface-hover: "#383a40"
+  surface-active: "#25272b"
+  hairline: "#2d2f33"
+  hairline-focus: "#0075ff"
+  ink: "#f0f2f5"
+  muted: "#9aa1b1"
+  faint: "#53575f"
+  black: "#000000"
+  focus-ring: "#0075ff"
 
 typography:
-  display-xl:
-    fontFamily: Geist, Arial, sans-serif
-    fontSize: 48px
-    fontWeight: 600
-    lineHeight: 48px
-    letterSpacing: -2.4px
-  heading-lg:
-    fontFamily: Geist, Arial, sans-serif
-    fontSize: 32px
-    fontWeight: 600
-    lineHeight: 40px
-    letterSpacing: -1.28px
-  heading-md:
-    fontFamily: Geist, Arial, sans-serif
+  display:
+    fontFamily: Inter, "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Meiryo", sans-serif
+    fontSize: 33px
+    fontWeight: 800
+    lineHeight: 1.2
+    letterSpacing: 0
+  heading:
+    fontFamily: Inter, "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Meiryo", sans-serif
     fontSize: 20px
+    fontWeight: 800
+    lineHeight: 1.3
+    letterSpacing: 0
+  title:
+    fontFamily: Inter, "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Meiryo", sans-serif
+    fontSize: 16px
     fontWeight: 600
-    lineHeight: 28px
-    letterSpacing: -0.4px
-  label-sm:
-    fontFamily: Geist, Arial, sans-serif
+    lineHeight: 1.4
+    letterSpacing: 0
+  body:
+    fontFamily: Inter, "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Meiryo", sans-serif
     fontSize: 14px
-    fontWeight: 500 burada komikledin mi yani son DESIGN.md'leri? 
-    lineHeight: 20px
-    letterSpacing: -0.28px
-  mono-eyebrow:
-    fontFamily: Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace
+    fontWeight: 600
+    lineHeight: 1.5
+    letterSpacing: 0
+  ui:
+    fontFamily: Inter, "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Meiryo", sans-serif
+    fontSize: 13px
+    fontWeight: 600
+    lineHeight: 1.4
+    letterSpacing: 0
+  caption:
+    fontFamily: Inter, "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Meiryo", sans-serif
     fontSize: 12px
-    fontWeight: 500
-    lineHeight: 16px
-    letterSpacing: 0
-  body-lg:
-    fontFamily: Geist, Arial, sans-serif
-    fontSize: 16px
-    fontWeight: 400
-    lineHeight: 24px
-    letterSpacing: 0
-  body-md:
-    fontFamily: Geist, Arial, sans-serif
-    fontSize: 14px
-    fontWeight: 400
-    lineHeight: 20px
-    letterSpacing: 0
-  body-sm:
-    fontFamily: Geist, Arial, sans-serif
-    fontSize: 12px
-    fontWeight: 400
-    lineHeight: 16px
-    letterSpacing: 0
-  button-lg:
-    fontFamily: Geist, Arial, sans-serif
-    fontSize: 16px
-    fontWeight: 500
-    lineHeight: 20px
-    letterSpacing: 0
-  button-md:
-    fontFamily: Geist, Arial, sans-serif
-    fontSize: 14px
-    fontWeight: 500
-    lineHeight: 20px
-    letterSpacing: 0
-  code:
-    fontFamily: Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace
-    fontSize: 14px
-    fontWeight: 400
-    lineHeight: 20px
+    fontWeight: 600
+    lineHeight: 1.4
     letterSpacing: 0
 
 rounded:
-  none: 0px
+  xs: 4px
   sm: 6px
-  md: 12px
-  lg: 16px
-  pill-category: 64px
-  pill: 100px
-  full: 9999px
+  md: 8px
+  lg: 10px
+  xl: 12px
+  card: 16px
+  full: 999px
 
 spacing:
-  xxs: 4px
-  xs: 8px
-  sm: 12px
-  md: 16px
-  lg: 24px
-  xl: 32px
-  2xl: 40px
-  3xl: 64px
-  4xl: 96px
-  section: 128px
+  xxs: 2px
+  xs: 4px
+  sm: 8px
+  md: 12px
+  lg: 16px
+  xl: 20px
+  xxl: 24px
+  xxxl: 32px
+  touch-min: 44px
 
 components:
-  nav-bar:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.body}"
-    typography: "{typography.body-md}"
-    borderColor: "{colors.hairline}"
-    padding: "{spacing.sm} {spacing.lg}"
-  nav-link:
-    textColor: "{colors.body}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.full}"
-    padding: "{spacing.xs} {spacing.sm}"
   button-primary:
     backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.button-lg}"
-    rounded: "{rounded.pill}"
-    padding: "0px 14px"
-  button-secondary:
-    backgroundColor: "{colors.canvas-elevated}"
-    textColor: "{colors.ink}"
-    typography: "{typography.button-lg}"
-    rounded: "{rounded.pill}"
-    padding: "0px 14px"
-  button-primary-sm:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.button-md}"
-    rounded: "{rounded.sm}"
-    padding: "0px 6px"
-  button-ghost-sm:
-    backgroundColor: "{colors.canvas-elevated}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.button-md}"
-    rounded: "{rounded.sm}"
-    padding: "0px 6px"
-  button-category-pill:
-    backgroundColor: "{colors.canvas-elevated}"
-    textColor: "{colors.ink}"
-    typography: "{typography.button-md}"
-    rounded: "{rounded.pill-category}"
-    padding: "0px 16px"
-  button-icon-circular:
-    backgroundColor: "{colors.canvas-elevated}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.body-lg}"
-    rounded: "{rounded.full}"
-    padding: "0px"
-  text-input:
-    backgroundColor: "{colors.canvas-elevated}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.sm}"
-    padding: "{spacing.xs} {spacing.sm}"
-  feature-card:
-    backgroundColor: "{colors.canvas-elevated}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.lg}"
-  feature-card-elevated:
-    backgroundColor: "{colors.canvas-elevated}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.lg}"
-  pricing-card:
-    backgroundColor: "{colors.canvas-elevated}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.body-md}"
+    textColor: "{colors.on-primary-dark}"
+    typography: "{typography.body}"
     rounded: "{rounded.lg}"
-    padding: "{spacing.xl}"
-  code-block:
-    backgroundColor: "{colors.canvas-elevated}"
+    padding: "8px 16px"
+    minHeight: "{spacing.touch-min}"
+    hoverBrightness: "1.1"
+    focusRing: "2px solid {colors.focus-ring}"
+  button-secondary:
+    backgroundColor: "{colors.secondary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.body}"
+    rounded: "{rounded.lg}"
+    padding: "8px 16px"
+    minHeight: "{spacing.touch-min}"
+    hoverBrightness: "1.1"
+    focusRing: "2px solid {colors.primary}"
+  button-tertiary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.xl}"
+    padding: "8px 16px"
+    minHeight: "{spacing.touch-min}"
+    hoverBackground: "{colors.surface-hover}"
+    focusRing: "2px solid {colors.focus-ring}"
+  button-ghost:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.lg}"
+    padding: "8px 12px"
+    minHeight: "{spacing.touch-min}"
+    hoverBackground: "{colors.surface-hover}"
+    focusRing: "2px solid {colors.focus-ring}"
+  pill-badge:
+    backgroundColor: "{colors.secondary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.full}"
+    padding: "2px 8px"
+  pill-outline:
     textColor: "{colors.ink}"
     borderColor: "{colors.hairline}"
-    typography: "{typography.code}"
+    typography: "{typography.title}"
+    rounded: "{rounded.full}"
+    padding: "6px 14px"
+    minHeight: "{spacing.touch-min}"
+  top-nav:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.hairline}"
+    padding: "8px 16px"
+    minHeight: "56px"
+  sidebar-rail:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.muted}"
+    padding: "8px"
+  game-tile:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    aspectRatio: "3/4"
+  hero-banner:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.card}"
+    padding: "24px"
+  promo-card:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.card}"
+    padding: "16px"
+  feature-card:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.hairline}"
+    rounded: "{rounded.card}"
+    padding: "16px"
+  feature-card-elevated:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.card}"
+    padding: "16px"
+    boxShadow: "0 8px 24px -4px rgba(0,0,0,0.45)"
+  bet-odds-button:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.ui}"
     rounded: "{rounded.md}"
-    padding: "{spacing.md}"
-  logo-strip:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.mute}"
-    typography: "{typography.body-md}"
-    padding: "{spacing.xl} {spacing.lg}"
-  hero-band:
-    backgroundColor: "{colors.canvas}"
+    padding: "8px 12px"
+    minHeight: "{spacing.touch-min}"
+  betslip-panel:
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    typography: "{typography.display-xl}"
-    padding: "{spacing.section} {spacing.lg}"
-  cta-band:
-    backgroundColor: "{colors.canvas}"
+    rounded: "{rounded.card}"
+    padding: "16px"
+  text-input:
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    typography: "{typography.display-xl}"
-    padding: "{spacing.4xl} {spacing.lg}"
+    placeholderColor: "{colors.muted}"
+    borderColor: "{colors.hairline}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "8px 12px"
+    minHeight: "{spacing.touch-min}"
+    focusBorderColor: "{colors.focus-ring}"
   footer:
     backgroundColor: "{colors.canvas}"
-    textColor: "{colors.body}"
-    typography: "{typography.body-md}"
+    textColor: "{colors.muted}"
     borderColor: "{colors.hairline}"
-    padding: "{spacing.3xl} {spacing.lg}"
+    padding: "32px 16px"
+
+  # ─── Illustrative Vertical Examples ───
+  ex-pricing-tier:
+    description: "Default Pricing tier card. Re-uses feature-card chrome with brand canvas-soft surface."
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.hairline}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.lg}"
+  ex-pricing-tier-featured:
+    description: "Featured/highlighted tier — polarity-flipped surface."
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-primary-dark}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.lg}"
+  ex-product-selector:
+    description: "What's Included summary card."
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.lg}"
+  ex-cart-drawer:
+    description: "Subscription summary drawer."
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.lg}"
+    item-divider: "{colors.hairline}"
+  ex-app-shell-row:
+    description: "Sidebar nav row inside the App Shell example. Active state uses brand primary."
+    backgroundColor: "{colors.canvas}"
+    activeIndicator: "{colors.primary}"
+    rounded: "{rounded.sm}"
+    padding: "{spacing.sm} {spacing.md}"
+    minHeight: "{spacing.touch-min}"
+  ex-data-table-cell:
+    description: "Default data-table th + td chrome."
+    headerBackground: "{colors.surface}"
+    headerTypography: "{typography.caption}"
+    bodyTypography: "{typography.body}"
+    cellPadding: "{spacing.sm} {spacing.md}"
+    rowBorder: "{colors.hairline}"
+  ex-auth-form-card:
+    description: "Sign-in / sign-up card."
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.lg}"
+  ex-modal-card:
+    description: "Modal dialog surface with elevated shadow."
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.lg}"
+  ex-empty-state-card:
+    description: "Empty-state illustration frame."
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.xxl}"
+    captionTypography: "{typography.body}"
+  ex-toast:
+    description: "Toast notification surface."
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.md} {spacing.lg}"
+    typography: "{typography.body}"
 
 ---
 
-
 ## Overview
 
-Vercel's Geist system is an exercise in subtraction. The page is a near-white sheet (`{colors.canvas}` — #fafafa) carrying near-black ink (`{colors.ink}` — #171717), and almost nothing else competes. Headings, body copy, primary buttons, and the thin 1px borders that define every card all draw from the same ink-and-grey ladder. The one place color is allowed to exist is the hero, where a soft multi-stop **mesh gradient** — cyan, blue, violet, magenta, amber — blooms behind or beside the headline as the brand's entire decorative system. Everywhere else, restraint.
+1win's design system is an ultra-modern, high-density product surface engineered for gaming, betting, and immersive entertainment. It operates on a near-black foundation (`{colors.canvas}` — #141415), letting vibrant game thumbnails, promotion banners, and live odds deliver high visual energy without turning the chrome into a sensory overload. The interface chrome remains disciplined and restrained: dark slate-grey surfaces (`{colors.surface}` — #2e3035), hairline boundaries (`{colors.hairline}` — #2d2f33), and crisp off-white text (`{colors.ink}` — #f0f2f5).
 
-Typography does the heavy lifting. **Geist Sans** sets the display headline in tightly-tracked weight-600 (the hero h1 runs -2.4px letter-spacing), and **Geist Mono** appears as small uppercase eyebrows labeling sections like a technical spec sheet. Buttons split into two shapes by context: the marketing CTAs are fully rounded black **pills** (`{rounded.pill}` — 100px, "Start Deploying" / "Get a Demo"), while nav and in-app controls use a tight 6px square (`{rounded.sm}`, "Sign Up" / "Log In"). The contrast between the rounded marketing pill and the square app button is itself a deliberate signal of which surface you're on.
+Two action colors carry the interactive hierarchy:
+1. **Action Green** (`{colors.primary}` — #00b24b): Reserved for primary calls-to-action (Registration, Confirm, Bet, Agari/Win triggers).
+2. **Electric Blue** (`{colors.secondary}` — #0075ff): Used for secondary actions (Log In, Navigation Pills, Active Tabs, Interactive Odds, and Informational Highlights).
 
-Surfaces barely lift. Cards are white (`{colors.canvas-elevated}`) on the #fafafa canvas, separated by a 1px hairline (`{colors.hairline}` — #ebebeb) and, at most, a whisper-soft layered shadow. Feature sections are built from precise grids of these hairline cards, often holding thin node-graph or code-editor illustrations rendered in the same ink-on-white palette. The page reads like documentation that happens to be selling something — engineered, exact, and confident enough to let a single gradient be the only flourish.
+To ensure this system succeeds on the modern web, this specification pairs 1win's high-energy aesthetic with **international web design guidelines**: WCAG 2.1 AA/AAA contrast ratios, resilient multilingual font stacks (including Japanese CJK support), minimum 44px mobile touch targets, accessible keyboard focus rings, and responsive layout scaling.
 
-**Key Characteristics:**
-- A single near-black ink (`{colors.ink}`) carries headings, body, primary CTAs, and borders on a near-white canvas (`{colors.canvas}`) — near-zero chromatic chrome.
-- The multi-stop mesh gradient (cyan → blue → violet → magenta → amber) is the entire decorative system, confined to the hero.
-- Two button shapes by context: rounded black **pills** (`{rounded.pill}`) for marketing CTAs, tight 6px squares (`{rounded.sm}`) for nav/app controls.
-- Geist Sans for tightly-tracked display type (`{typography.display-xl}` at -2.4px), Geist Mono for uppercase technical eyebrows (`{typography.mono-eyebrow}`).
-- Hairline-bordered white cards (`{colors.hairline}` on `{colors.canvas-elevated}`) in precise grids; depth via 1px border + whisper shadow, never heavy elevation.
-- The classic Vercel gradient trio (develop/preview/ship) survives as a named accent system: `{colors.gradient-develop-start}`→end, preview, ship.
-- Color-block page rhythm: white hero with mesh gradient → logo strip → hairline feature-card grid → code-editor band → template cards → black-text CTA band → grey footer.
+---
 
-## Colors
+## Web Design Guidelines & Accessibility Standards (WCAG 2.1)
 
-> Source pages analyzed: the home page, the AI Gateway page, the customers page, and the pricing page. The ink/canvas/hairline trio recurs on every page; the accent blue (`{colors.link}`) surfaces on pricing, and the mesh-gradient stops live in the hero.
+Web design guidelines dictate that an interface must be **Perceivable, Operable, Understandable, and Robust**. Dark high-density gaming interfaces frequently suffer from poor contrast, cramped touch targets, and missing keyboard navigation states. The following rules govern all implementations:
 
-### Brand & Accent
-- **Ink** (`{colors.primary}` / `{colors.ink}` — #171717): the brand's defining near-black. Headings, primary CTA fill, logo, and the darkest text tier. Paired with `{colors.on-primary}` (white).
-- **Vercel Blue** (`{colors.link}` — #0070f3): the link and accent blue — inline links, pricing highlights, focus signals. Darker press tone `{colors.link-deep}` (#0761d1), pale wash `{colors.link-soft}` (#d3e5ff).
-- **Violet** (`{colors.violet}` — #7928ca), **Cyan** (`{colors.cyan}` — #50e3c2), **Pink** (`{colors.pink}` — #ff0080), **Magenta** (`{colors.magenta}` — #eb367f): the chromatic accent family, used sparingly for illustration accents and as mesh-gradient stops, never as chrome fills.
+### 1. Contrast Ratios & Color Accessibility Matrix
 
-### Surface
-- **Canvas** (`{colors.canvas}` — #fafafa): the default page background — the near-white sheet everything sits on.
-- **Elevated** (`{colors.canvas-elevated}` — #ffffff): pure white for cards, buttons, inputs, and code blocks lifted off the canvas.
-- **Hairline-Soft Surface** (`{colors.hairline-soft}` — #f2f2f2): the faintest grey fill for subtle alternating panels and inset wells.
+| Foreground Color | Background Surface | Contrast Ratio | WCAG Compliance Level | Usage Guideline |
+|---|---|---|---|---|
+| **Ink** (`#f0f2f5`) | **Canvas** (`#141415`) | **16.42 : 1** | **Passes AAA** (≥ 7:1) | Primary text, titles, headings |
+| **Ink** (`#f0f2f5`) | **Surface** (`#2e3035`) | **11.77 : 1** | **Passes AAA** (≥ 7:1) | Card headings, table values, input text |
+| **Muted** (`#9aa1b1`) | **Canvas** (`#141415`) | **7.11 : 1** | **Passes AAA** (≥ 7:1) | Secondary body, metadata, footer links |
+| **Muted** (`#9aa1b1`) | **Surface** (`#2e3035`) | **5.10 : 1** | **Passes AA** (≥ 4.5:1) | Input placeholders, captions, subtitles |
+| **Faint** (`#53575f`) | **Canvas** (`#141415`) | **2.54 : 1** | *Fails for text* | **Strictly non-text:** borders, dividers, disabled states |
+| **Dark Ink** (`#000000`) | **Action Green** (`#00b24b`) | **7.47 : 1** | **Passes AAA** (≥ 7:1) | **Recommended for buttons:** small/regular text on green CTAs |
+| **White** (`#ffffff`) | **Action Green** (`#00b24b`) | **2.81 : 1** | *Requires bold/display* | Allowable **only** on large bold headings (≥ 18pt) or extrabold CTAs |
+| **Accessible Green** (`#008f3c`)| **White** (`#ffffff`) | **4.52 : 1** | **Passes AA** (≥ 4.5:1) | Accessible alternate when white text on green is strictly required |
+| **White** (`#ffffff`) | **Electric Blue** (`#0075ff`)| **4.21 : 1** | **Passes AA (Large)** | Secondary buttons, badges, chips (weight 600+) |
 
-### Text
-- **Ink** (`{colors.ink}` — #171717): primary headings and high-emphasis text.
-- **Body** (`{colors.body}` — #4d4d4d): standard paragraph and secondary copy, nav links.
-- **Mute** (`{colors.mute}` — #8f8f8f): lower-emphasis captions, logo-strip labels, metadata.
-- **Faint** (`{colors.faint}` — #a1a1a1): the lowest tier — placeholders, disabled labels.
+> [!IMPORTANT]
+> **Primary Button Text Contrast Rule:** Standard white text on `#00b24b` yields 2.81:1 contrast, falling below WCAG AA for normal body copy. For web compliance, use dark text (`#000000` / `#090d12`) on primary green buttons (yielding 7.47:1 AAA contrast), or ensure text is heavy bold (weight 800) at 16px+ size.
 
-### Borders
-- **Hairline** (`{colors.hairline}` — #ebebeb): the 1px border on every card, input, and divider — the structural workhorse of the system.
+---
 
-### Semantic
-- **Error** (`{colors.error}` — #ee0000): validation / destructive, with a deep press tier `{colors.error-deep}` (#c50000).
-- **Warning** (`{colors.warning}` — #f5a623): caution states, with soft `{colors.warning-soft}` and deep `{colors.warning-deep}` tiers.
-- **Success** maps to `{colors.link}` (#0070f3) — the blue doubles as the positive/active signal.
+### 2. Interactive Affordances & Keyboard Navigation
 
-### Brand Gradient
-Three named two-stop gradients form the legacy Vercel gradient identity, surviving as illustration and accent washes:
-- **Develop**: `{colors.gradient-develop-start}` (#007cf0) → `{colors.gradient-develop-end}` (#00dfd8) — blue to cyan.
-- **Preview**: `{colors.gradient-preview-start}` (#7928ca) → `{colors.gradient-preview-end}` (#ff0080) — violet to pink.
-- **Ship**: `{colors.gradient-ship-start}` (#ff4d4d) → `{colors.gradient-ship-end}` (#f9cb28) — red to amber.
-These, blended together, form the hero's multi-stop mesh.
+Every interactive element (`<a>`, `<button>`, `<input>`, `<select>`, `<summary>`) must provide distinct visual feedback across all states:
 
-## Typography
+1. **Default**: Clean surface and clear typographic hierarchy.
+2. **Hover (`:hover`)**:
+   - Surface cards / buttons: lighten background to `{colors.surface-hover}` (`#383a40`) or apply `filter: brightness(1.08)`.
+   - Green / Blue action buttons: apply `filter: brightness(1.1)` with a smooth transition (`transition: filter 150ms ease-out`).
+3. **Active / Pressed (`:active`)**:
+   - Immediate feedback: `transform: scale(0.98)` or `filter: brightness(0.95)`.
+4. **Focus-Visible (`:focus-visible`)**:
+   - **Never remove focus outlines without an accessible replacement!**
+   - Provide an unobstructed 2px ring with 2px offset:
+     ```css
+     :focus-visible {
+       outline: 2px solid #0075ff;
+       outline-offset: 2px;
+     }
+     ```
+   - On green action elements, use `:focus-visible { outline: 2px solid #00b24b; }`.
+5. **Disabled (`:disabled`, `[aria-disabled="true"]`)**:
+   - `opacity: 0.4`, `cursor: not-allowed`, `pointer-events: none`.
 
-### Font Family
-The system runs entirely on **Geist** — Vercel's own type family. **Geist Sans** (with an `Arial` system fallback) sets all UI and prose; **Geist Mono** sets code, inline technical tokens, and the small uppercase section eyebrows. There is no third face. Geist Sans is a clean geometric-humanist sans; substitute **Inter** if Geist is unavailable, and **JetBrains Mono** or **IBM Plex Mono** for Geist Mono.
+---
 
-### Hierarchy
+### 3. Touch Targets & Mobile Ergonomics (WCAG 2.5.5 / 2.5.8)
 
-| Token | Size | Weight | Line Height | Letter Spacing | Use |
+1. **Minimum Touch Area**:
+   - All interactive controls on touchscreens must maintain a minimum hit area of **44 × 44 pixels**.
+   - If a visual pill or chip is styled compactly (e.g., 28px height), expand the clickable area using negative margins, padding, or `min-height: 44px; display: inline-flex; align-items: center;`.
+2. **Thumb Zone Architecture**:
+   - Critical game controls, actions (Riichi, Chi, Pon, Kan, Ron, Tsumo), and navigation bars must reside within easy thumb reach on mobile viewports (bottom sheet / bottom action dock).
+3. **Spacing Between Targets**:
+   - Maintain at least 8px (`{spacing.sm}`) between adjacent touch targets to eliminate accidental taps.
+
+---
+
+### 4. Typography & International / Japanese CJK Support
+
+The typography system pairs **Inter** with **Noto Sans JP** to ensure flawless multilingual rendering for Japanese and English:
+
+- **Primary Web Font Stack**:
+  ```css
+  font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Hiragino Sans', 'Meiryo', sans-serif;
+  ```
+- **Display & Tile Accent Stack**:
+  ```css
+  font-family: 'Zen Maru Gothic', 'Inter', 'Noto Sans JP', sans-serif;
+  ```
+- **Font Display**:
+  - Always use `font-display: swap` in `@font-face` or Google Fonts URLs to prevent Flash of Invisible Text (FOIT).
+- **Line Heights for CJK**:
+  - Japanese typography requires slightly more vertical breathing room than Latin scripts. Body copy must use `line-height: 1.5` to `1.6` (`{typography.body}`).
+- **Line Length (Measure)**:
+  - Prose paragraphs (such as Mahjong guides, rules, and encyclopedia explanations) must be capped between **50ch to 75ch** (~650px - 780px) to prevent reader fatigue.
+
+---
+
+### 5. Semantic HTML & Screen Reader Landmarks
+
+Web standards mandate accessible DOM structure:
+- Use landmark elements: `<header>`, `<nav>`, `<main>`, `<article>`, `<section>`, `<aside>`, `<footer>`.
+- Distinguish links and buttons:
+  - Use `<a>` (with valid `href`) for page navigation and URL routes.
+  - Use `<button type="button">` for internal actions, toggles, game actions, and modal dialogs.
+- Provide descriptive `aria-label` attributes on icon-only buttons (e.g. `aria-label="Sound settings"` or `aria-label="Close modal"`).
+- Mark decorative SVG icons with `aria-hidden="true"`.
+
+---
+
+### 6. Performance & Motion Guidelines (Core Web Vitals)
+
+1. **Reduced Motion**:
+   - Respect user operating system preferences:
+     ```css
+     @media (prefers-reduced-motion: reduce) {
+       *, *::before, *::after {
+         animation-duration: 0.01ms !important;
+         animation-iteration-count: 1 !important;
+         transition-duration: 0.01ms !important;
+         scroll-behavior: auto !important;
+       }
+     }
+     ```
+2. **Cumulative Layout Shift (CLS) Prevention**:
+   - Every `game-tile`, promo card, and avatar must declare an explicit `aspect-ratio` (`aspect-[3/4]`, `aspect-video`, or `aspect-square`) and image dimensions (`width` and `height`).
+3. **Asset Delivery**:
+   - Serve modern image formats (WebP, AVIF) with `loading="lazy"` and `decoding="async"` for non-hero items.
+
+---
+
+## Colors Specification
+
+### Brand & Action Accents
+- **Action Green** (`{colors.primary}` — `#00b24b`): The primary action color — Registration, Confirm, Call/Agari action, Game Win signal.
+- **Accessible Green** (`{colors.primary-accessible}` — `#008f3c`): AA-compliant variant for cases where white text on green is required.
+- **Electric Blue** (`{colors.secondary}` — `#0075ff`): Secondary action color — Log In, text links, active tabs, filters, live odds, and information badges.
+- **On Primary** (`{colors.on-primary}` — `#ffffff`): Crisp white text for blue actions and high-visibility badges.
+- **On Primary Dark** (`{colors.on-primary-dark}` — `#000000`): Maximum contrast (7.47:1) text for green primary buttons.
+
+### Surfaces & Backgrounds
+- **Canvas** (`{colors.canvas}` — `#141415`): Deep, neutral near-black base canvas for pages, headers, and navigation bars.
+- **Surface** (`{colors.surface}` — `#2e3035`): Elevated cards, tile containers, modal windows, betslips, and input fields.
+- **Surface Hover** (`{colors.surface-hover}` — `#383a40`): Interactive hover feedback tone.
+- **Surface Active** (`{colors.surface-active}` — `#25272b`): Depressed/active feedback tone.
+- **Hairline** (`{colors.hairline}` — `#2d2f33`): Subtle 1px boundary lines separating content tiers without heavy shadow.
+
+### Text Hierarchy
+- **Ink** (`{colors.ink}` — `#f0f2f5`): 16.4:1 contrast on canvas. Headings, titles, high-emphasis text.
+- **Muted** (`{colors.muted}` — `#9aa1b1`): 7.1:1 contrast on canvas. Subtitles, body labels, secondary descriptions.
+- **Faint** (`{colors.faint}` — `#53575f`): Restricted to disabled text, placeholder hints, and non-text borders.
+
+---
+
+## Typography Hierarchy
+
+| Token | Size | Weight | Line Height | Letter Spacing | Purpose |
 |---|---|---|---|---|---|
-| `{typography.display-xl}` | 48px | 600 | 48px | -2.4px | Hero headline |
-| `{typography.heading-lg}` | 32px | 600 | 40px | -1.28px | Major section headings |
-| `{typography.heading-md}` | 20px | 600 | 28px | -0.4px | Sub-section / card headings |
-| `{typography.label-sm}` | 14px | 500 | 20px | -0.28px | Strong labels, nav emphasis |
-| `{typography.mono-eyebrow}` | 12px | 500 | 16px | 0 | Uppercase Geist Mono section eyebrows |
-| `{typography.body-lg}` | 16px | 400 | 24px | 0 | Lead paragraphs, large body |
-| `{typography.body-md}` | 14px | 400 | 20px | 0 | Default body, nav links, table cells |
-| `{typography.body-sm}` | 12px | 400 | 16px | 0 | Captions, footnotes, metadata |
-| `{typography.button-lg}` | 16px | 500 | 20px | 0 | Marketing pill button labels |
-| `{typography.button-md}` | 14px | 500 | 20px | 0 | Nav / app button labels |
-| `{typography.code}` | 14px | 400 | 20px | 0 | Code blocks, inline code (Geist Mono) |
+| `{typography.display}` | 33px | 800 | 1.2 | 0 | Hero banners, score announcements, page titles |
+| `{typography.heading}` | 20px | 800 | 1.3 | 0 | Section headers, modal titles, card headlines |
+| `{typography.title}` | 16px | 600 | 1.4 | 0 | Game titles, section subheadings, pill buttons |
+| `{typography.body}` | 14px | 600 | 1.5 | 0 | Default body text, primary action button labels |
+| `{typography.ui}` | 13px | 600 | 1.4 | 0 | Compact table data, odds chips, game metadata |
+| `{typography.caption}` | 12px | 600 | 1.4 | 0 | Status badges, footnotes, copyright, counter pills |
 
-### Principles
-- Display type is defined by tight negative tracking — the larger the heading, the tighter (-2.4px at hero scale, -1.28px at section scale). Body type sits at neutral spacing.
-- Weight is binary: 600 for headings and 500 for buttons/labels; everything else is 400. There is no light or black weight, and no italic.
-- Geist Mono is reserved for two roles only — code, and the small uppercase eyebrow labels that introduce sections like spec-sheet headers.
+---
 
-### Note on Font Substitutes
-Geist Sans and Geist Mono are freely available (open-source, via Vercel / Google Fonts). If unavailable, **Inter** (sans) and **JetBrains Mono** (mono) are the closest open substitutes; keep heading weight at 600 and preserve the negative display tracking.
+## Layout & Responsive Breakpoints
 
-## Layout
+### Spacing System (8px Grid)
+- **Base Unit**: 8px.
+- **Scale**: `2px` (`xxs`), `4px` (`xs`), `8px` (`sm`), `12px` (`md`), `16px` (`lg`), `20px` (`xl`), `24px` (`xxl`), `32px` (`xxxl`).
+- **Touch Target Floor**: `44px` (`touch-min`).
 
-### Spacing System
-- **Base unit**: 4px. The scale steps 4 → 8 → 12 → 16 → 24 → 32 → 40 → 64 → 96 → 128px.
-- **Tokens**: `{spacing.xxs}` 4px · `{spacing.xs}` 8px · `{spacing.sm}` 12px · `{spacing.md}` 16px · `{spacing.lg}` 24px · `{spacing.xl}` 32px · `{spacing.2xl}` 40px · `{spacing.3xl}` 64px · `{spacing.4xl}` 96px · `{spacing.section}` 128px.
-- **Card interiors** sit at `{spacing.lg}`–`{spacing.xl}` (24–32px); **section bands** run `{spacing.4xl}`–`{spacing.section}` (96–128px) of vertical rhythm.
-- **Button padding** is horizontal-only — marketing pills run `0px 14px`, nav buttons `0px 6px` — with height set by line-height rather than vertical padding.
-
-### Grid & Container
-- Centered max-width container (~1200px) with comfortable gutters; the hero and CTA bands center their content.
-- Feature sections use 2-up, 3-up, and 4-up hairline-card grids that collapse toward 1-up on narrow widths.
-- The pricing page uses a multi-column tier grid; the customers page a logo / case-study grid.
-
-### Whitespace Philosophy
-Whitespace is structural. The near-white canvas and generous section padding do the separating work; cards are grouped by thin hairlines rather than heavy backgrounds. The page breathes — large vertical gaps between bands, tight internal rhythm inside cards.
-
-### Responsive Strategy
-
-#### Breakpoints
-| Name | Width | Key Changes |
+### Responsive Breakpoints
+| Breakpoint | Viewport Width | Layout Behavior |
 |---|---|---|
-| Mobile | ≤ 640px | Single-column stacks; nav → menu trigger; hero type scales down; pill CTAs go full-width |
-| Tablet | 768px | 2-up card grids; condensed nav |
-| Laptop | 1024px | 3–4-up grids; full nav row |
-| Desktop | 1200px+ | Centered max-width container, full multi-column grids |
+| **Mobile** | `< 640px` | Single-column fluid stack; horizontal swipeable carousels; bottom docked action bar / betslip; 44px min tap targets |
+| **Tablet** | `640px – 1023px` | 2-column card grids; condensed sidebar; collapsible panels |
+| **Laptop** | `1024px – 1439px` | Full navigation sidebar rail + multi-column game rails + docked betslip |
+| **Desktop** | `≥ 1440px` | Max-width content boundary (`max-w-7xl` / `1440px`) with centered layout to prevent excessive text line lengths |
 
-#### Touch Targets
-Marketing pill CTAs (`{components.button-primary}`) and nav buttons clear the 44px WCAG-AAA target via line-height-driven height. Circular icon buttons (`{components.button-icon-circular}`) keep adequate hit area.
+---
 
-#### Collapsing Strategy
-The nav row collapses behind a menu trigger; multi-column hairline-card grids reflow to a single column; code-editor and node-graph illustrations scale or scroll rather than shrink illegibly; the pricing tier grid stacks vertically.
+## Component Specifications
 
-#### Image Behavior
-The hero mesh gradient is a CSS/SVG composition that scales fluidly. Feature illustrations (node graphs, code editors) are vector/HTML, ink-on-white, scaling crisply. Customer logos sit in a greyscale strip. No heavy raster photography.
+### 1. Buttons
 
-## Elevation & Depth
+**`button-primary`** — Main Call-to-Action (Confirm, Register, Agari / Win)
+- **Background**: `{colors.primary}` (`#00b24b`)
+- **Text Color**: `{colors.on-primary-dark}` (`#000000`) for WCAG AAA contrast, or `{colors.on-primary}` (`#ffffff`) at weight 800 (16px+)
+- **Typography**: `{typography.body}` (14px, weight 600 or 800)
+- **Border Radius**: `{rounded.lg}` (10px)
+- **Padding**: `8px 16px` (ensuring `min-height: 44px` for touch)
+- **States**:
+  - Hover: `filter: brightness(1.1);`
+  - Active: `transform: scale(0.98);`
+  - Focus-visible: `outline: 2px solid #0075ff; outline-offset: 2px;`
 
-| Level | Treatment | Use |
-|---|---|---|
-| 0 — Flat | 1px hairline (`{colors.hairline}`), no shadow | Default feature cards, inputs, dividers, the canvas |
-| 1 — Whisper | Border + `0px 1px 1px rgba(0,0,0,0.04)` micro-shadow | Lightly-raised cards |
-| 2 — Floating | Layered soft shadow (`0px 2px 2px` + `0px 8px 16px -4px` low-alpha black) + inset hairline | Menus, modals, tooltips |
+**`button-secondary`** — Secondary Action (Log In, Navigation Pill, Show More)
+- **Background**: `{colors.secondary}` (`#0075ff`)
+- **Text Color**: `{colors.on-primary}` (`#ffffff`)
+- **Typography**: `{typography.body}`
+- **Border Radius**: `{rounded.lg}` (10px)
+- **Padding**: `8px 16px` (min-height: 44px)
+- **States**:
+  - Hover: `filter: brightness(1.12);`
+  - Active: `transform: scale(0.98);`
+  - Focus-visible: `outline: 2px solid #00b24b; outline-offset: 2px;`
 
-Depth is deliberately minimal. The system prefers a crisp 1px hairline plus the near-white-on-white surface step to a shadow; when a surface floats, it uses a finely-layered, very-low-alpha shadow stack rather than a single heavy drop.
+**`button-tertiary`** — Neutral Utility Control (Filters, View More, Action Bars)
+- **Background**: `{colors.surface}` (`#2e3035`)
+- **Text Color**: `{colors.ink}` (`#f0f2f5`)
+- **Border**: `1px solid {colors.hairline}`
+- **Border Radius**: `{rounded.xl}` (12px)
+- **Padding**: `8px 16px` (min-height: 44px)
+- **States**:
+  - Hover: `background-color: {colors.surface-hover};`
+  - Focus-visible: `outline: 2px solid {colors.secondary}; outline-offset: 2px;`
 
-### Decorative Depth
-The hero **mesh gradient** is the only atmospheric element — a soft multi-stop bloom of the brand accent colors against the white canvas. Feature illustrations (ink node-graphs, code editors) add a sense of product depth without color. No glows, no heavy gradients elsewhere.
+**`button-ghost`** — Inset Control for Dense Toolbars
+- **Background**: `transparent` or `{colors.surface}`
+- **Text Color**: `{colors.ink}`
+- **Border Radius**: `{rounded.lg}`
+- **Padding**: `8px 12px` (min-height: 44px hit box)
 
-## Shapes
+---
 
-### Border Radius Scale
+### 2. Navigation & Shell
 
-| Token | Value | Use |
-|---|---|---|
-| `{rounded.none}` | 0px | Full-bleed bands, dividers |
-| `{rounded.sm}` | 6px | Nav / app buttons, inputs |
-| `{rounded.md}` | 12px | Feature cards, code blocks |
-| `{rounded.lg}` | 16px | Pricing cards, larger panels |
-| `{rounded.pill-category}` | 64px | Category-tab pills (AI Apps / Web Apps) |
-| `{rounded.pill}` | 100px | Marketing CTA pills |
-| `{rounded.full}` | 9999px | Circular icon buttons, avatars, nav ghost links |
+**`top-nav`** — Sticky Header
+- **Background**: `{colors.canvas}` with subtle backdrop blur (`backdrop-blur-md bg-[#141415]/90`)
+- **Border Bottom**: `1px solid {colors.hairline}`
+- **Text Color**: `{colors.ink}`
+- **Padding**: `8px 16px`
+- **Height**: Minimum 56px
 
-The radius language is bimodal: tight 6px squares for functional chrome, full pills for marketing CTAs and category tabs, with 12–16px on content cards in between.
+**`sidebar-rail`** — Icon Navigation Rail
+- **Background**: `{colors.canvas}`
+- **Icon / Text**: `{colors.muted}`
+- **Active State**: `{colors.primary}` indicator bar or icon tint with `{colors.surface}` active pill
+- **Padding**: `8px`
+- **Hit Target**: Each nav item minimum 44×44px
 
-### Geometry
-Cards are rectangles at 12–16px radius; marketing buttons and category tabs are full pills; icon buttons and avatars are circular. Illustrations are line-weight vector graphics in ink on white.
+---
 
-## Components
+### 3. Cards & Game Containers
 
-> No hover states are documented. Each spec covers Default and (where extracted) pressed/active states. Variants live as separate `components:` entries.
+**`game-tile`** — Interactive Game / Rule Card
+- **Background**: `{colors.surface}` (placeholder before asset load)
+- **Border Radius**: `{rounded.card}` (16px)
+- **Aspect Ratio**: `3/4` or `16/9`
+- **Image**: Full-bleed edge-to-edge, `overflow: hidden`, `loading="lazy"`
+- **Interaction**: On hover, scale image subtly (`transform: scale(1.04); transition: transform 200ms ease;`) with an inset highlight
 
-### Navigation
+**`feature-card`** — Elevated Information Surface
+- **Background**: `{colors.surface}`
+- **Border**: `1px solid {colors.hairline}`
+- **Text Color**: `{colors.ink}`
+- **Border Radius**: `{rounded.card}` (16px)
+- **Padding**: `{spacing.lg}` (16px) to `{spacing.xxl}` (24px)
 
-**`nav-bar`** — top navigation
-- Background `{colors.canvas}`, bottom hairline `{colors.hairline}`, text `{colors.body}`, type `{typography.body-md}`, padding `{spacing.sm} {spacing.lg}`. Holds the black wordmark, ghost nav links, and the Sign Up / Log In buttons at right.
+---
 
-**`nav-link`** — individual nav item
-- Body-grey text `{colors.body}`, type `{typography.body-md}`, fully rounded hit area `{rounded.full}`, padding `{spacing.xs} {spacing.sm}`. Transparent until interacted.
+### 4. Forms & Inputs
 
-### Buttons
+**`text-input`** — Text Field & Search
+- **Background**: `{colors.surface}` (`#2e3035`)
+- **Border**: `1px solid {colors.hairline}` (`#2d2f33`)
+- **Text Color**: `{colors.ink}` (`#f0f2f5`)
+- **Placeholder**: `{colors.muted}` (`#9aa1b1` — passes 5.10:1 contrast)
+- **Typography**: `{typography.body}`
+- **Border Radius**: `{rounded.md}` (8px)
+- **Padding**: `10px 14px` (min-height: 44px)
+- **Focus**: `border-color: {colors.focus-ring}; outline: 2px solid {colors.focus-ring};`
 
-**`button-primary`** — the black marketing pill ("Start Deploying", "Deploy")
-- Background `{colors.primary}`, text `{colors.on-primary}`, type `{typography.button-lg}`, fully rounded `{rounded.pill}` (100px), padding `0px 14px`.
-
-**`button-secondary`** — the white marketing pill ("Get a Demo")
-- Background `{colors.canvas-elevated}`, text `{colors.ink}`, type `{typography.button-lg}`, rounded `{rounded.pill}`, padding `0px 14px`. Same pill shape as primary, inverted fill.
-
-**`button-primary-sm`** — the compact black nav CTA ("Sign Up")
-- Background `{colors.primary}`, text `{colors.on-primary}`, type `{typography.button-md}`, tight square `{rounded.sm}` (6px), padding `0px 6px`.
-
-**`button-ghost-sm`** — the white nav/app button ("Log In", "Ask AI")
-- Background `{colors.canvas-elevated}`, text `{colors.ink}`, 1px hairline `{colors.hairline}`, type `{typography.button-md}`, rounded `{rounded.sm}`, padding `0px 6px`.
-
-**`button-category-pill`** — the category-tab pill ("AI Apps", "Web Apps", "Ecommerce")
-- Background `{colors.canvas-elevated}`, text `{colors.ink}`, type `{typography.button-md}`, rounded `{rounded.pill-category}` (64px), padding `0px 16px`.
-
-**`button-icon-circular`** — circular icon / carousel control
-- Background `{colors.canvas-elevated}`, text `{colors.ink}`, 1px hairline `{colors.hairline}`, type `{typography.body-lg}`, rounded `{rounded.full}`, no padding.
-
-### Inputs & Forms
-
-**`text-input`** — default form field
-- Background `{colors.canvas-elevated}`, ink text `{colors.ink}`, 1px hairline `{colors.hairline}`, type `{typography.body-md}`, rounded `{rounded.sm}`, padding `{spacing.xs} {spacing.sm}`.
-
-### Cards & Containers
-
-**`feature-card`** — flat hairline content card
-- Background `{colors.canvas-elevated}`, 1px hairline `{colors.hairline}`, ink text `{colors.ink}`, type `{typography.body-md}`, rounded `{rounded.md}`, padding `{spacing.lg}`. The workhorse grid tile, often holding a node-graph or code illustration.
-
-**`feature-card-elevated`** — lifted card variant
-- Same chrome as `feature-card` with the Level-2 floating shadow for menus / featured tiles.
-
-**`pricing-card`** — pricing tier card
-- Background `{colors.canvas-elevated}`, 1px hairline `{colors.hairline}`, ink text `{colors.ink}`, type `{typography.body-md}`, rounded `{rounded.lg}`, padding `{spacing.xl}`.
-
-**`code-block`** — code / terminal surface
-- Background `{colors.canvas-elevated}`, ink text `{colors.ink}`, 1px hairline `{colors.hairline}`, monospace `{typography.code}`, rounded `{rounded.md}`, padding `{spacing.md}`. Syntax rendered in the ink-and-accent palette.
-
-### Bands
-
-**`logo-strip`** — customer logo band
-- Background `{colors.canvas}`, mute text `{colors.mute}`, type `{typography.body-md}`, padding `{spacing.xl} {spacing.lg}`. A greyscale row of customer wordmarks.
-
-**`hero-band`** — full-width hero section
-- Background `{colors.canvas}` with the mesh gradient, ink text `{colors.ink}`, display type `{typography.display-xl}`, padding `{spacing.section} {spacing.lg}`.
-
-**`cta-band`** — end-of-page call-to-action band ("Start Deploying")
-- Background `{colors.canvas}`, ink text `{colors.ink}`, display type `{typography.display-xl}`, padding `{spacing.4xl} {spacing.lg}`, with a `{components.button-primary}` pill.
-
-### Footer
-
-**`footer`** — site footer
-- Background `{colors.canvas}`, top hairline `{colors.hairline}`, body-grey text `{colors.body}`, type `{typography.body-md}`, padding `{spacing.3xl} {spacing.lg}`. Multi-column link groups under the wordmark.
+---
 
 ## Do's and Don'ts
 
 ### Do
-- Keep the canvas near-white (`{colors.canvas}`) and let near-black ink (`{colors.ink}`) carry headings, CTAs, and borders — the system is a black-and-white duet.
-- Confine color to the hero mesh gradient and small illustration accents; reserve `{colors.link}` for links and focus.
-- Use the two button shapes by context: black pill (`{components.button-primary}`) for marketing CTAs, 6px square (`{components.button-primary-sm}`) for nav/app.
-- Define cards and inputs with a 1px hairline (`{colors.hairline}`) before any shadow — flat is the default.
-- Set display headings in Geist Sans 600 with tight negative tracking; label sections with uppercase Geist Mono eyebrows (`{typography.mono-eyebrow}`).
-- Step the grey text ladder deliberately: `{colors.ink}` → `{colors.body}` → `{colors.mute}` → `{colors.faint}`.
+- **Do** prioritize action green (`{colors.primary}` — `#00b24b`) for primary confirmations and game victory triggers.
+- **Do** ensure accessible contrast on green CTAs: use `{colors.on-primary-dark}` (`#000000`) for text under 16px or heavy extrabold type.
+- **Do** preserve the multi-tier web font fallback with Japanese support (`Inter` + `Noto Sans JP`).
+- **Do** maintain minimum 44×44px touch targets on mobile touch devices.
+- **Do** include visible `:focus-visible` focus outlines on all interactive elements for keyboard accessibility.
+- **Do** let rich game artwork, mahjong tiles, and promo banners provide saturation, keeping surrounding chrome dark and restrained.
+- **Do** support `@media (prefers-reduced-motion: reduce)` across all transitions and animations.
 
 ### Don't
-- Don't fill large surfaces with the accent colors — violet/cyan/pink/blue live in the gradient and illustrations, not as chrome.
-- Don't mix the button shapes within one context — marketing CTAs stay pills, app/nav controls stay 6px squares.
-- Don't pile on shadows — depth is a 1px hairline plus, at most, a finely-layered low-alpha shadow stack.
-- Don't set body copy in pure black (`#000000`) — the brand's ink is #171717 and body steps to `{colors.body}`.
-- Don't add a second decorative system — the mesh gradient is the only flourish; everything else is ink on white.
-- Don't loosen the display tracking — large Geist headings carry tight negative letter-spacing by design.
+- **Don't** use faint grey (`#53575f`) for readable body text or critical labels (it fails WCAG AA at 2.54:1).
+- **Don't** remove `:focus` or `:focus-visible` outlines without supplying a high-contrast replacement ring.
+- **Don't** create touch buttons with hit targets smaller than 44px on mobile screens.
+- **Don't** introduce third saturated chrome colors (keep the structural chrome strictly green + blue + dark monochrome).
+- **Don't** omit explicit image dimensions or aspect ratios on game tiles and cards (prevents layout shifts).
+- **Don't** use pure black `#000000` for the page background (use `#141415` to maintain soft surface depth).

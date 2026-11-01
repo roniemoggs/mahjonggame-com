@@ -1,0 +1,130 @@
+/* Riichi Mahjong Board Theme Styles */
+:root {
+  --felt-deep: #0a1f16;
+  --felt: #123227;
+  --felt-light: #1a4534;
+  --felt-glow: #235c44;
+  --wood: #4a2f1d;
+  --wood-light: #6b4a2f;
+  --wood-dark: #331f12;
+  --ivory: #f4eee0;
+  --tile-face: #f6f1e4;
+  --tile-face-2: #ece4d2;
+  --tile-side: #d8cdb4;
+  --tile-side-dark: #b8ab8e;
+  --tile-back: #2e6b50;
+  --tile-back-dark: #1d4936;
+  --gold: #d4af6a;
+  --gold-bright: #e9cf92;
+  --gold-dim: #97803f;
+  --gold-ink: #2b2007;
+  --red: #c2453c;
+  --red-bright: #e05a50;
+  --ink: #ecefe9;
+  --ink-dim: #a8b3a8;
+  --ink-faint: #6d7a6e;
+  --panel: rgba(9, 22, 16, 0.78);
+  --panel-solid: #0e241b;
+  --panel-line: rgba(232, 216, 176, 0.1);
+  --panel-line-strong: rgba(232, 216, 176, 0.22);
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow-panel: 0 18px 50px rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.3);
+  --shadow-tile: 0 2px 0 var(--tile-side-dark), 0 7px 14px rgba(4, 12, 8, 0.5);
+  --shadow-tile-float: 0 4px 0 var(--tile-side-dark), 0 14px 26px rgba(4, 12, 8, 0.55);
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  --font-display: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+
+@keyframes pulse-turn {
+  0%, 100% {
+    box-shadow: var(--shadow-panel), inset 0 0 0 1.5px var(--gold), 0 0 26px rgba(212, 175, 106, 0.35);
+  }
+  50% {
+    box-shadow: var(--shadow-panel), inset 0 0 0 2px var(--gold-bright), 0 0 40px rgba(233, 207, 146, 0.65);
+  }
+}
+
+@keyframes pulse-beacon {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+    box-shadow: 0 0 6px #e04030;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.8;
+    box-shadow: 0 0 12px #ff6050;
+  }
+}
+
+@keyframes actPulseGold {
+  0%, 100% {
+    box-shadow: 0 3px 0 #7d6633, 0 10px 26px rgba(212, 175, 106, 0.42), inset 0 1px 0 rgba(255, 248, 228, 0.85);
+  }
+  50% {
+    box-shadow: 0 3px 0 #7d6633, 0 14px 34px rgba(233, 207, 146, 0.75), inset 0 1px 0 rgba(255, 248, 228, 1);
+  }
+}
+
+@keyframes actGlowWin {
+  0%, 100% {
+    box-shadow: 0 3px 0 #8c2016, 0 10px 28px rgba(224, 64, 48, 0.5), inset 0 1px 0 rgba(255, 200, 190, 0.85);
+  }
+  50% {
+    box-shadow: 0 3px 0 #8c2016, 0 14px 36px rgba(255, 80, 60, 0.8), inset 0 1px 0 rgba(255, 220, 210, 1);
+  }
+}
+
+@keyframes tile-drop {
+  0% {
+    transform: translateY(-10px) scale(1.06);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.rm-board-container {
+  height: 100dvh;
+  width: 100vw;
+  background: radial-gradient(120% 90% at 50% 0%, #1a1e1f 0%, #101314 55%, #070809 100%);
+  overflow: hidden;
+  position: relative;
+  user-select: none;
+}
+
+.rm-board-scaler {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1672px;
+  height: 941px;
+  transform-origin: center center;
+}
+
+.rm-seat-turn-active {
+  animation: pulse-turn 1.8s ease-in-out infinite;
+}
+
+.rm-beacon-active {
+  animation: pulse-beacon 1.2s ease-in-out infinite;
+}
+
+.rm-btn-gold {
+  animation: actPulseGold 1.6s ease-in-out infinite;
+}
+
+.rm-btn-win {
+  animation: actGlowWin 1.4s ease-in-out infinite;
+}
+
+/* Glass panel */
+.rm-glass-panel {
+  background: linear-gradient(rgba(17, 20, 21, 0.94) 0%, rgba(10, 12, 13, 0.96) 100%);
+  border: 1px solid rgba(212, 175, 106, 0.25);
+  box-shadow: var(--shadow-panel);
+}
+

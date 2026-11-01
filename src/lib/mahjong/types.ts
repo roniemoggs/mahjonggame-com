@@ -40,8 +40,9 @@ export interface CpuAvatar {
 export interface CpuProfile {
   id: number; // 1, 2, 3
   seatIndex: number; // 1: 南, 2: 西, 3: 北
-  name: string; // e.g. '初級ボット: たけし'
-  shortName: string; // e.g. 'たけし'
+  name: string; // e.g. 'ちよ', 'さくら', 'じん'
+  shortName: string; // e.g. 'ちよ'
+  image?: string; // Path to avatar image, e.g. '/avatars/chiyo.png'
   difficulty: CpuDifficulty;
   levelLabel: string; // '初級' | '中級' | '上級'
   title: string; // e.g. '牌効率重視・全押し型'
@@ -52,8 +53,9 @@ export interface CpuProfile {
 
 export interface PlayerInfo {
   id: number; // 0..3 (unique player ID)
-  name: string; // e.g. 'あなた', '初級ボット: たけし', '中級ボット: あおい', '上級ボット: けんじ'
-  shortName?: string; // Short display name (e.g. 'たけし')
+  name: string; // e.g. 'あなた', 'ちよ', 'さくら', 'じん'
+  shortName?: string; // Short display name (e.g. 'ちよ')
+  image?: string; // Path to avatar image, e.g. '/avatars/you.png'
   seat: SeatName; // '東' | '南' | '西' | '北'
   seatIndex: number; // 0: 東, 1: 南, 2: 西, 3: 北
   score: number; // Current points (e.g. 25000)

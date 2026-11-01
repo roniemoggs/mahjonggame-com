@@ -1,0 +1,146 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import BeginnerGuide from '../../components/guide/BeginnerGuide';
+import { Sparkles, ChevronRight, BookOpen, Play, HelpCircle } from 'lucide-react';
+---
+
+<Layout
+  lang="ja"
+  title="超初心者向け麻雀ルール入門・7ステップで覚える基本 | 麻雀web"
+  description="麻雀が初めての方でも今日すぐ打てる！基本のルール、面子の作り方、最重要「役がないと上がれない」ルール、初心者の3大役（リーチ・タンヤオ・役牌）をわかりやすく7ステップで図解。"
+>
+  <!-- Top Navigation -->
+  <SiteHeader activeNav="guide" lang="ja" />
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
+    <!-- Breadcrumbs -->
+    <nav class="flex items-center gap-2 text-xs text-slate-400">
+      <a href="/" class="hover:text-emerald-400 transition-colors">ホーム</a>
+      <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
+      <span class="text-slate-200 font-semibold">超初心者向け麻雀入門ガイド</span>
+    </nav>
+
+    <!-- Hero Header -->
+    <section class="space-y-4 text-center max-w-3xl mx-auto pt-2">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+        <Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-spin" />
+        難しい用語ナシ！今日から打てるゼロからの入門ステップ
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white font-['Outfit',sans-serif] leading-tight">
+        超初心者向け麻雀ルール入門
+      </h1>
+      <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+        「麻雀をやってみたいけど、ルールが難しそう…」という方向けに、最低限必要な知識だけを7つのステップにまとめました。<br class="hidden sm:inline" />
+        本物のSVG牌を見ながら、まずは最初の1勝を目指しましょう！
+      </p>
+    </section>
+
+    <!-- Interactive 7-Step Tutorial Component -->
+    <section class="space-y-6">
+      <BeginnerGuide client:load lang="ja" />
+    </section>
+
+    <!-- Beginner FAQ -->
+    <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <h2 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+          <HelpCircle className="w-5 h-5 text-emerald-400" />
+          初心者が最初につまずく疑問 Q&A
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">
+          対局を始めたばかりのプレイヤーから特によく寄せられる質問と解決策です。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="bg-slate-950/80 border border-slate-800/80 p-4 rounded-xl space-y-2">
+          <h3 class="font-bold text-white text-sm flex items-center gap-2">
+            <span class="text-emerald-400">Q:</span> 4面子1雀頭が揃ったのに「アガリ」が出ないのはなぜ？
+          </h3>
+          <p class="text-slate-400 leading-relaxed">
+            麻雀ではセットを揃えるだけでなく、必ず1つ以上の<strong>「役（ヤク）」</strong>が必要です。初心者は途中でチー・ポンせず、門前（メンゼン）を保って<strong>「リーチ」</strong>をかけるのが最も確実です！
+          </p>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800/80 p-4 rounded-xl space-y-2">
+          <h3 class="font-bold text-white text-sm flex items-center gap-2">
+            <span class="text-emerald-400">Q:</span> チーやポンはいつ押せばいいの？
+          </h3>
+          <p class="text-slate-400 leading-relaxed">
+            最初のうちは<strong>基本的にスルー（押さない）</strong>が鉄則です！ただし、白・發・中（三元牌）が2枚あって3枚目を相手が出した時だけは「ポン」してOK（それだけで役が確定するため）。
+          </p>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800/80 p-4 rounded-xl space-y-2">
+          <h3 class="font-bold text-white text-sm flex items-center gap-2">
+            <span class="text-emerald-400">Q:</span> 赤く光っている5の牌は何？
+          </h3>
+          <p class="text-slate-400 leading-relaxed">
+            <strong>「赤ドラ（赤五）」</strong>です。アガった手牌の中に持っているだけで、1枚につき1翻のボーナス得点が加算されます！
+          </p>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800/80 p-4 rounded-xl space-y-2">
+          <h3 class="font-bold text-white text-sm flex items-center gap-2">
+            <span class="text-emerald-400">Q:</span> 漢字の牌が読みづらいときはどうする？
+          </h3>
+          <p class="text-slate-400 leading-relaxed">
+            ゲーム画面の操作バーにある<strong>「数字: ON」</strong>ボタンを押すと、萬子や字牌の角に英数字が表示されます。初心者の方は常にONにして対局するのがおすすめです。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Navigation Links to other tools -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <a
+        href="/#game"
+        class="bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 p-5 rounded-2xl space-y-2 transition group"
+      >
+        <div class="w-10 h-10 rounded-xl bg-emerald-950 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+          <Play className="w-5 h-5 fill-current" />
+        </div>
+        <h3 class="font-bold text-white text-sm group-hover:text-emerald-400 transition-colors">
+          AI対戦ゲーム卓
+        </h3>
+        <p class="text-xs text-slate-400">
+          初級AIタケシを相手に、登録不要でブラウザ上ですぐに対局できます。
+        </p>
+      </a>
+
+      <a
+        href="/yaku"
+        class="bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 p-5 rounded-2xl space-y-2 transition group"
+      >
+        <div class="w-10 h-10 rounded-xl bg-cyan-950 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition-transform">
+          <BookOpen className="w-5 h-5" />
+        </div>
+        <h3 class="font-bold text-white text-sm group-hover:text-cyan-400 transition-colors">
+          全38役一覧ガイド
+        </h3>
+        <p class="text-xs text-slate-400">
+          基本の1翻役から憧れの役満まで、成立条件と手牌サンプルを網羅。
+        </p>
+      </a>
+
+      <a
+        href="/calculator"
+        class="bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 p-5 rounded-2xl space-y-2 transition group"
+      >
+        <div class="w-10 h-10 rounded-xl bg-amber-950 border border-amber-500/30 flex items-center justify-center text-amber-400 group-hover:scale-105 transition-transform">
+          <Sparkles className="w-5 h-5" />
+        </div>
+        <h3 class="font-bold text-white text-sm group-hover:text-amber-400 transition-colors">
+          点数計算機＆符練習ドリル
+        </h3>
+        <p class="text-xs text-slate-400">
+          14枚の手牌を選ぶだけで翻・符・支払い点数をリアルタイム計算。
+        </p>
+      </a>
+    </section>
+  </main>
+
+  <SiteFooter lang="ja" />
+</Layout>

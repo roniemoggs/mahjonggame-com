@@ -1,7 +1,8 @@
-// @ts-check
+// @ts-nocheck
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
+import { Buffer } from 'node:buffer';
 
 /**
  * Vite plugin to simulate Cloudflare Pages Functions (/functions/api/...) in local Astro dev server

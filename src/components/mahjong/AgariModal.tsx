@@ -428,7 +428,7 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                             )}
                           </div>
                           <div className="text-lg font-black text-white mt-0.5">
-                            {formatPlayerDisplayName(roundResult.winnerName, lang)}
+                            {formatPlayerDisplayName(roundResult.winnerName || '', lang)}
                           </div>
                           {roundResult.loserName && (
                             <div className="text-xs text-rose-400 font-medium">

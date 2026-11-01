@@ -478,7 +478,6 @@ export class MahjongGameEngine {
   private _isPaused: boolean = false;
   private _watchdogInterval: ReturnType<typeof setInterval> | null = null;
   private _lastActivityTime: number = Date.now();
-  private _autoPassTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(options: MahjongGameOptions = {}) {
     this._options = options;
@@ -496,6 +495,7 @@ export class MahjongGameEngine {
         id: idx,
         name: isHuman ? 'あなた' : cpuProfile?.name || `CPU ${SEAT_NAMES[idx]}`,
         shortName: isHuman ? 'あなた' : cpuProfile?.shortName || `CPU ${SEAT_NAMES[idx]}`,
+        image: isHuman ? '/avatars/you.png' : cpuProfile?.image || '/avatars/you.png',
         seat: SEAT_NAMES[idx],
         seatIndex: idx,
         score: this._options.initialScore ?? 25000,
@@ -651,7 +651,6 @@ export class MahjongGameEngine {
   public pause(): void {
     if (this._state.gameStatus !== 'playing') return;
     this._isPaused = true;
-    this._clearAutoPassTimer();
     this._cpuPlayers.forEach((cpu) => cpu.pause());
     this._updateState({ isPaused: true });
   }
@@ -661,16 +660,6 @@ export class MahjongGameEngine {
     this._isPaused = false;
     this._lastActivityTime = Date.now();
     this._cpuPlayers.forEach((cpu) => cpu.resume());
-    // If the human player was waiting on a call decision when paused, restart auto-pass timer
-    if (this._state.availableActions.pass && this._humanPlayer?.pendingCallback) {
-      if (this._autoPassTimer) clearTimeout(this._autoPassTimer);
-      this._autoPassTimer = setTimeout(() => {
-        if (this._humanPlayer?.pendingCallback && this._state.availableActions.pass) {
-          console.warn('[MahjongGameEngine] Call action timed out (15s). Auto-passing to resume game.');
-          this.passAction();
-        }
-      }, 15000);
-    }
     this._updateState({ isPaused: false });
   }
 
@@ -688,7 +677,6 @@ export class MahjongGameEngine {
 
   public nextRound(): void {
     if (this._state.gameStatus === 'round_end' && this._game) {
-      this._clearAutoPassTimer();
       this._updateState({
         gameStatus: 'playing',
         isPaused: false,
@@ -745,26 +733,40 @@ export class MahjongGameEngine {
       clearInterval(this._watchdogInterval);
       this._watchdogInterval = null;
     }
-    this._clearAutoPassTimer();
   }
 
   private _checkWatchdog(): void {
     if (this._isPaused || this._state.gameStatus !== 'playing' || !this._game) return;
 
-    // NEVER trigger watchdog if human player is currently deciding on a call action (Chi, Peng, Gang, Ron, Pass)
-    if (this._state.availableActions.pass || this._autoPassTimer !== null) {
+    // NEVER trigger watchdog if human player is waiting to take an action or discard
+    if (this._humanPlayer?.pendingCallback) {
       return;
     }
 
-    // NEVER trigger watchdog if it's the human player's turn to discard
-    if (this._state.activeTurn === 0 || this._state.availableActions.canDiscard) {
+    const acts = this._state.availableActions;
+    if (
+      acts.pass ||
+      acts.canDiscard ||
+      acts.ron ||
+      acts.tsumo ||
+      acts.chi.length > 0 ||
+      acts.peng.length > 0 ||
+      acts.gang.length > 0 ||
+      acts.riichi.allowed ||
+      acts.kyuushuu
+    ) {
+      return;
+    }
+
+    const humanSeat = this._humanPlayer ? (this._humanPlayer as any)._menfeng : 0;
+    if (this._state.activeTurn === humanSeat) {
       return;
     }
 
     const idleMs = Date.now() - this._lastActivityTime;
 
-    // Failsafe 1: If it's a CPU bot's turn (seat 1, 2, or 3) and no action for > 3500ms
-    if (this._state.activeTurn !== 0 && idleMs > 3500) {
+    // Failsafe 1: If it's a CPU bot's turn and no action for > 3500ms
+    if (idleMs > 3500) {
       console.warn(`[Watchdog] CPU stall detected on seat ${this._state.activeTurn} (idle ${idleMs}ms). Unsticking engine...`);
 
       // 1. Flush any pending CPU timeout
@@ -776,8 +778,8 @@ export class MahjongGameEngine {
       const game = this._game as any;
       if (game && Array.isArray(game._reply)) {
         let filledAny = false;
-        // Check only CPU bot seats (1, 2, 3) - NEVER auto-fill human player (seat 0)
-        for (let l = 1; l < 4; l++) {
+        // Check only CPU bot seats (id !== 0) - NEVER auto-fill human player (id 0)
+        for (let l = 0; l < 4; l++) {
           const id = game._model?.player_id?.[l];
           if (id !== undefined && id !== 0 && !game._reply[id]) {
             console.warn(`[Watchdog] CPU Player ${id} (seat ${l}) missing reply in game._reply, auto-filling.`);
@@ -798,19 +800,11 @@ export class MahjongGameEngine {
     }
   }
 
-  private _clearAutoPassTimer(): void {
-    if (this._autoPassTimer) {
-      clearTimeout(this._autoPassTimer);
-      this._autoPassTimer = null;
-    }
-  }
-
   // ==========================================================================
   // Human Player Action Triggers
   // ==========================================================================
 
   public discard(tile: string): void {
-    this._clearAutoPassTimer();
     if (!this._humanPlayer?.pendingCallback) return;
     const majiangTile = toMajiangTile(tile);
     this._updateState({ availableActions: this._getEmptyActions() });
@@ -818,7 +812,6 @@ export class MahjongGameEngine {
   }
 
   public declareRiichi(tile: string): void {
-    this._clearAutoPassTimer();
     if (!this._humanPlayer?.pendingCallback) return;
     const majiangTile = toMajiangTile(tile);
     this._updateState({ availableActions: this._getEmptyActions() });
@@ -826,35 +819,30 @@ export class MahjongGameEngine {
   }
 
   public declareTsumo(): void {
-    this._clearAutoPassTimer();
     if (!this._humanPlayer?.pendingCallback) return;
     this._updateState({ availableActions: this._getEmptyActions() });
     this._humanPlayer.reply({ hule: '-' });
   }
 
   public declareRon(): void {
-    this._clearAutoPassTimer();
     if (!this._humanPlayer?.pendingCallback) return;
     this._updateState({ availableActions: this._getEmptyActions() });
     this._humanPlayer.reply({ hule: '-' });
   }
 
   public callChi(meld: string): void {
-    this._clearAutoPassTimer();
     if (!this._humanPlayer?.pendingCallback) return;
     this._updateState({ availableActions: this._getEmptyActions() });
     this._humanPlayer.reply({ fulou: meld });
   }
 
   public callPeng(meld: string): void {
-    this._clearAutoPassTimer();
     if (!this._humanPlayer?.pendingCallback) return;
     this._updateState({ availableActions: this._getEmptyActions() });
     this._humanPlayer.reply({ fulou: meld });
   }
 
   public callGang(meld: string): void {
-    this._clearAutoPassTimer();
     if (!this._humanPlayer?.pendingCallback) return;
     this._updateState({ availableActions: this._getEmptyActions() });
     // If Daiminkan (on opponent discard), send fulou. If Ankan/Kakan (on turn), send gang.
@@ -866,14 +854,12 @@ export class MahjongGameEngine {
   }
 
   public declareKyuushuu(): void {
-    this._clearAutoPassTimer();
     if (!this._humanPlayer?.pendingCallback) return;
     this._updateState({ availableActions: this._getEmptyActions() });
     this._humanPlayer.reply({ daopai: '-' });
   }
 
   public passAction(): void {
-    this._clearAutoPassTimer();
     if (!this._humanPlayer?.pendingCallback) return;
     this._updateState({ availableActions: this._getEmptyActions() });
     this._humanPlayer.reply({});
@@ -962,6 +948,7 @@ export class MahjongGameEngine {
         id: pid,
         name: isHuman ? 'あなた' : cpuProfile?.name || model.player[pid] || `CPU ${SEAT_NAMES[seatIdx]}`,
         shortName: isHuman ? 'あなた' : cpuProfile?.shortName || `CPU ${SEAT_NAMES[seatIdx]}`,
+        image: isHuman ? '/avatars/you.png' : cpuProfile?.image || '/avatars/you.png',
         seat: SEAT_NAMES[seatIdx],
         seatIndex: seatIdx,
         score: scores[seatIdx],
@@ -1581,29 +1568,13 @@ export class MahjongGameEngine {
           kyuushuu: false,
         };
         this._updateState({ availableActions });
-
-        // Auto-pass timer (15s) so game never hangs indefinitely if user is AFK/confused
-        if (this._autoPassTimer) clearTimeout(this._autoPassTimer);
-        this._autoPassTimer = setTimeout(() => {
-          if (this._humanPlayer?.pendingCallback && this._state.availableActions.pass) {
-            console.warn('[MahjongGameEngine] Call action timed out (15s). Auto-passing to resume game.');
-            this.passAction();
-          }
-        }, 15000);
+        // Game engine now waits indefinitely until the player selects a call option or passes
       } else {
         // No actions available: immediately proceed
-        if (this._autoPassTimer) {
-          clearTimeout(this._autoPassTimer);
-          this._autoPassTimer = null;
-        }
         this._humanPlayer.reply({});
       }
     } catch (err) {
       console.error('[MahjongGameEngine] computeCallActions error, auto-proceeding:', err);
-      if (this._autoPassTimer) {
-        clearTimeout(this._autoPassTimer);
-        this._autoPassTimer = null;
-      }
       this._humanPlayer.reply({});
     }
   }

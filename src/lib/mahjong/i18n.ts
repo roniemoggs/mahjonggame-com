@@ -251,8 +251,17 @@ export function formatRoundDisplayName(displayName: string, lang: MahjongLang = 
 
 // Player name translation
 export function formatPlayerDisplayName(name: string, lang: MahjongLang = 'ja'): string {
-  if (lang !== 'en') return name;
-  if (name === 'あなた' || name === '自分') return 'You';
+  if (lang !== 'en') {
+    if (name === 'You' || name === 'you') return 'あなた';
+    if (name.includes('Sakura') || name.includes('sakura')) return 'さくら';
+    if (name.includes('Jin') || name.includes('jin')) return 'じん';
+    if (name.includes('Chiyo') || name.includes('chiyo')) return 'ちよ';
+    return name;
+  }
+  if (name === 'あなた' || name === '自分' || name === 'You') return 'You';
+  if (name.includes('さくら') || name.includes('Sakura')) return 'Sakura';
+  if (name.includes('じん') || name.includes('Jin')) return 'Jin';
+  if (name.includes('ちよ') || name.includes('Chiyo')) return 'Chiyo';
   if (name.includes('たけし')) return 'Takeshi';
   if (name.includes('あおい')) return 'Aoi';
   if (name.includes('けんじ')) return 'Kenji';
@@ -271,18 +280,25 @@ export function formatCpuLevel(level: string, lang: MahjongLang = 'ja'): string 
   return map[level] || level;
 }
 
-// CPU Title translation
+// CPU Title translation (friendly and clear for beginners)
 export function formatCpuTitle(title: string, lang: MahjongLang = 'ja'): string {
-  if (lang !== 'en') return title;
-  const map: Record<string, string> = {
-    '牌効率特化': 'Tile Efficiency',
-    '牌効率重視・全押し型': 'Tile Efficiency & Aggressive',
-    '攻守バランス': 'Balanced Play',
-    '攻守バランス型': 'Balanced Offense & Defense',
-    '鉄壁守備': 'Iron Defense',
-    '鉄壁守備・的確な押し引き': 'Iron Defense & Push/Fold',
+  if (lang === 'en') {
+    const map: Record<string, string> = {
+      '牌効率特化': 'Attacking Style',
+      '牌効率重視・全押し型': 'Aggressive Attacker',
+      '攻守バランス': 'Balanced Style',
+      '攻守バランス型': 'Balanced Style',
+      '鉄壁守備': 'Defensive Style',
+      '鉄壁守備・的確な押し引き': 'Defensive Master',
+    };
+    return map[title] || title;
+  }
+  const jaMap: Record<string, string> = {
+    '牌効率重視・全押し型': '攻め重視',
+    '攻守バランス型': 'バランス型',
+    '鉄壁守備・的確な押し引き': '守り重視',
   };
-  return map[title] || title;
+  return jaMap[title] || title;
 }
 
 // Yaku translation with fallback

@@ -1,0 +1,145 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import SiteHeader from '../../../components/SiteHeader.astro';
+import SiteFooter from '../../../components/SiteFooter.astro';
+import BeginnerGuide from '../../../components/guide/BeginnerGuide';
+import { Sparkles, ChevronRight, BookOpen, Play, HelpCircle, CheckCircle2 } from 'lucide-react';
+---
+
+<Layout
+  lang="en"
+  title="Learn Riichi Mahjong: Step-by-Step Beginner Guide & Rules | Mahjong Web"
+  description="Learn Japanese Riichi Mahjong from scratch in 7 simple visual steps. Designed for absolute beginners: tile types, making sets, the Golden Rule (No Yaku = No Win), first 3 hands, and practical tips."
+>
+  <!-- Top Navigation -->
+  <SiteHeader activeNav="guide" lang="en" />
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
+    <!-- Breadcrumbs -->
+    <nav class="flex items-center gap-2 text-xs text-slate-400">
+      <a href="/en/" class="hover:text-emerald-400 transition-colors">Home</a>
+      <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
+      <span class="text-slate-200 font-semibold">Step-by-Step Beginner Guide</span>
+    </nav>
+
+    <!-- Hero Header -->
+    <section class="space-y-4 text-center max-w-3xl mx-auto pt-2">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+        <Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-spin" />
+        Zero-to-One Interactive Visual Course for Brand-New Players
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white font-['Outfit',sans-serif] leading-tight">
+        How to Play Riichi Mahjong
+      </h1>
+      <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+        Never played Japanese Mahjong before? Don't worry. Follow these 7 bite-sized steps with real SVG tiles, and you'll be winning your first hands today.
+      </p>
+    </section>
+
+    <!-- Interactive 7-Step Tutorial Component -->
+    <section class="space-y-6">
+      <BeginnerGuide client:load lang="en" />
+    </section>
+
+    <!-- FAQ for Brand-New Players (Organized, concise, not overwhelming) -->
+    <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <h2 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+          <HelpCircle className="w-5 h-5 text-emerald-400" />
+          Frequently Asked Questions on Day 1
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">
+          Quick answers to the questions every new player asks during their first games.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="bg-slate-950/80 border border-slate-800/80 p-4 rounded-xl space-y-2">
+          <h3 class="font-bold text-white text-sm flex items-center gap-2">
+            <span class="text-emerald-400">Q:</span> Why does the game say I have 0 Yaku when I have 4 sets?
+          </h3>
+          <p class="text-slate-400 leading-relaxed">
+            In Japanese Mahjong, assembling 4 sets + 1 pair is only the shape of the hand. You also need a winning condition (Yaku). The easiest way is to <strong>keep your hand closed (never steal)</strong> and declare <strong>Riichi</strong> when you are 1 tile away!
+          </p>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800/80 p-4 rounded-xl space-y-2">
+          <h3 class="font-bold text-white text-sm flex items-center gap-2">
+            <span class="text-emerald-400">Q:</span> When should I press Chi or Pon?
+          </h3>
+          <p class="text-slate-400 leading-relaxed">
+            As a beginner: <strong>almost never!</strong> Only call Pon if you have two Dragon tiles (White, Green, Red) or two of your Round/Seat Winds. Otherwise, keep your hand closed to maintain your Riichi win condition.
+          </p>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800/80 p-4 rounded-xl space-y-2">
+          <h3 class="font-bold text-white text-sm flex items-center gap-2">
+            <span class="text-emerald-400">Q:</span> What is the glowing red five tile?
+          </h3>
+          <p class="text-slate-400 leading-relaxed">
+            That is an <strong>Aka-Dora (Red Dora Five)</strong>. Holding it in your winning hand gives you an automatic bonus +1 Han (bonus point multiplier)!
+          </p>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800/80 p-4 rounded-xl space-y-2">
+          <h3 class="font-bold text-white text-sm flex items-center gap-2">
+            <span class="text-emerald-400">Q:</span> How many points do players start with?
+          </h3>
+          <p class="text-slate-400 leading-relaxed">
+            In standard Japanese Riichi Mahjong, each player starts with <strong>25,000 points</strong>. The match usually lasts for an East round (4 hands) or East-South round (8 hands).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Navigation Links to other tools -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <a
+        href="/en/#game"
+        class="bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 p-5 rounded-2xl space-y-2 transition group"
+      >
+        <div class="w-10 h-10 rounded-xl bg-emerald-950 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+          <Play className="w-5 h-5 fill-current" />
+        </div>
+        <h3 class="font-bold text-white text-sm group-hover:text-emerald-400 transition-colors">
+          AI Practice Table
+        </h3>
+        <p class="text-xs text-slate-400">
+          Play against Novice bot Takeshi with indices enabled and shanten hints.
+        </p>
+      </a>
+
+      <a
+        href="/en/yaku"
+        class="bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 p-5 rounded-2xl space-y-2 transition group"
+      >
+        <div class="w-10 h-10 rounded-xl bg-cyan-950 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition-transform">
+          <BookOpen className="w-5 h-5" />
+        </div>
+        <h3 class="font-bold text-white text-sm group-hover:text-cyan-400 transition-colors">
+          All 38 Yaku Guide
+        </h3>
+        <p class="text-xs text-slate-400">
+          When you feel comfortable with Riichi and Tanyao, explore all high-value hands.
+        </p>
+      </a>
+
+      <a
+        href="/en/calculator"
+        class="bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/40 p-5 rounded-2xl space-y-2 transition group"
+      >
+        <div class="w-10 h-10 rounded-xl bg-amber-950 border border-amber-500/30 flex items-center justify-center text-amber-400 group-hover:scale-105 transition-transform">
+          <Sparkles className="w-5 h-5" />
+        </div>
+        <h3 class="font-bold text-white text-sm group-hover:text-amber-400 transition-colors">
+          Score Drills & Calculator
+        </h3>
+        <p class="text-xs text-slate-400">
+          Practice scoring calculations and Fu valuation with interactive quiz drills.
+        </p>
+      </a>
+    </section>
+  </main>
+
+  <SiteFooter lang="en" />
+</Layout>

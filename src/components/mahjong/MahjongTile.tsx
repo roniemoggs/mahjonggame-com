@@ -104,7 +104,7 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
         `}
         style={{
           background: isConcealed
-            ? 'linear-gradient(145deg, #f59e0b 0%, #b45309 60%, #92400e 100%)' // Traditional Japanese yellow plastic back
+            ? 'linear-gradient(145deg, #1f7d54 0%, #155e3e 50%, #0d3f29 100%)' // Authentic Japanese jade green back
             : 'linear-gradient(175deg, #ffffff 0%, #faf7ee 45%, #f1ecd8 85%, #e6dec2 100%)', // Authentic ivory face
         }}
       >
@@ -116,15 +116,15 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
         {/* Traditional Back Pattern (for concealed / opponents tiles) */}
         {isConcealed ? (
           <div className="w-full h-full flex flex-col items-center justify-center relative p-1">
-            <div className="w-full h-full rounded-[2px] border border-amber-300/40 bg-gradient-to-br from-amber-500 via-amber-600 to-amber-700 flex items-center justify-center overflow-hidden shadow-inner">
+            <div className="w-full h-full rounded-[2px] border border-emerald-300/30 bg-gradient-to-br from-[#237d54] via-[#186241] to-[#0f442b] flex items-center justify-center overflow-hidden shadow-inner">
               {/* Fine bamboo lattice micro-texture */}
               <div 
-                className="w-full h-full opacity-25"
+                className="w-full h-full opacity-20"
                 style={{
                   backgroundImage: 'repeating-linear-gradient(45deg, #fff 0, #fff 1px, transparent 0, transparent 4px)',
                 }}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-white/20 pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/25 to-white/15 pointer-events-none" />
             </div>
           </div>
         ) : (
@@ -632,6 +632,86 @@ const JihaiFace: React.FC<{ num: number; size: TileSize }> = ({ num }) => {
       >
         {item.char}
       </span>
+    </div>
+  );
+};
+
+/**
+ * 3D Standing Tile for Top Opponent (対面 / Toimen)
+ * Viewed from the front: rich jade green back visible, ivory top edge visible, standing upright on felt with bottom shadow
+ */
+export const StandingTileHorizontal: React.FC<{ size?: 'sm' | 'md'; className?: string }> = ({
+  size = 'md',
+  className = '',
+}) => {
+  const w = size === 'sm' ? 17 : 21;
+  const h = size === 'sm' ? 24 : 29;
+
+  return (
+    <div
+      style={{ width: `${w}px`, height: `${h}px` }}
+      className={`relative shrink-0 select-none flex flex-col rounded-[2.5px] overflow-hidden shadow-[0_4px_6px_-1px_rgba(0,0,0,0.65)] border border-[#114b30]/80 ${className}`}
+    >
+      {/* Ivory Top Edge (White acrylic showing on top) */}
+      <div className="h-[3.5px] w-full bg-gradient-to-r from-[#faf8f0] via-[#ffffff] to-[#eae4d2] border-b border-[#c8bfa6]/80 shrink-0 shadow-sm" />
+      {/* Front Face: Rich Japanese Jade Green Back */}
+      <div className="flex-1 w-full bg-gradient-to-b from-[#248157] via-[#1a6845] to-[#10472e] relative">
+        {/* Subtle vertical sheen */}
+        <div className="absolute inset-0 bg-gradient-to-r from-white/10 via-transparent to-black/25 pointer-events-none" />
+        <div
+          className="absolute inset-0 opacity-15"
+          style={{
+            backgroundImage:
+              'repeating-linear-gradient(45deg, #fff 0, #fff 1px, transparent 0, transparent 4px)',
+          }}
+        />
+      </div>
+    </div>
+  );
+};
+
+/**
+ * 3D Standing Tile for Side Opponents (Kamicha Left / Shimocha Right)
+ * Facing center: jade green face, ivory side strip, standing vertically with shadow
+ */
+export const StandingTileVertical: React.FC<{
+  side: 'left' | 'right';
+  size?: 'sm' | 'md';
+  className?: string;
+}> = ({ side, size = 'md', className = '' }) => {
+  const w = size === 'sm' ? 24 : 29;
+  const h = size === 'sm' ? 14 : 17;
+
+  return (
+    <div
+      style={{ width: `${w}px`, height: `${h}px` }}
+      className={`relative shrink-0 select-none flex items-stretch rounded-[2.5px] overflow-hidden border border-[#114b30]/80 ${
+        side === 'left'
+          ? 'shadow-[3px_2px_5px_rgba(0,0,0,0.65)]'
+          : 'shadow-[-3px_2px_5px_rgba(0,0,0,0.65)]'
+      } ${className}`}
+    >
+      {/* If right player, ivory strip is on the left edge (facing table center) */}
+      {side === 'right' && (
+        <div className="w-[3.5px] h-full bg-gradient-to-b from-[#faf8f0] via-[#ffffff] to-[#eae4d2] border-r border-[#c8bfa6]/80 shrink-0 shadow-sm" />
+      )}
+
+      {/* Main Face: Jade Green Back */}
+      <div className="flex-1 h-full bg-gradient-to-r from-[#10472e] via-[#1a6845] to-[#248157] relative">
+        <div className="absolute inset-0 bg-gradient-to-b from-white/10 via-transparent to-black/25 pointer-events-none" />
+        <div
+          className="absolute inset-0 opacity-15"
+          style={{
+            backgroundImage:
+              'repeating-linear-gradient(45deg, #fff 0, #fff 1px, transparent 0, transparent 4px)',
+          }}
+        />
+      </div>
+
+      {/* If left player, ivory strip is on the right edge (facing table center) */}
+      {side === 'left' && (
+        <div className="w-[3.5px] h-full bg-gradient-to-b from-[#faf8f0] via-[#ffffff] to-[#eae4d2] border-l border-[#c8bfa6]/80 shrink-0 shadow-sm" />
+      )}
     </div>
   );
 };

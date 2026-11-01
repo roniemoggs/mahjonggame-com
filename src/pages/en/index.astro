@@ -1,10 +1,11 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import TileShowcase from '../../components/mahjong/TileShowcase';
+import { GameModeSelector } from '../../components/mahjong/GameModeSelector';
 import MahjongTable from '../../components/mahjong/MahjongTable';
+import SiteHeader from '../../components/SiteHeader.astro';
 import LanguagePicker from '../../components/LanguagePicker.astro';
 import { useTranslations } from '../../i18n/utils';
-import { Sparkles, Trophy, Shield, Cpu, Smartphone, BarChart3, Users, Play, Award } from 'lucide-react';
+import { Sparkles, Trophy, Shield, Cpu, Smartphone, BarChart3, Users, Award, BookOpen, Calculator, ArrowRight, Play } from 'lucide-react';
 
 const t = useTranslations('en');
 ---
@@ -15,100 +16,93 @@ const t = useTranslations('en');
 	description={t('site.description')}
 >
 	<!-- Top Navigation Bar -->
-	<header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur-md sticky top-0 z-50">
-		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-			<div class="flex items-center gap-3">
-				<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-900/30 font-bold text-white text-xl">
-					🀄
-				</div>
-				<div>
-					<a href="/en/" class="text-lg font-black tracking-tight text-white hover:text-emerald-400 transition-colors">
-						{t('nav.brand')} <span class="text-xs font-normal text-emerald-400 ml-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">{t('nav.tagline')}</span>
-					</a>
-					<div class="text-[10px] text-slate-400 -mt-0.5 font-mono">mahjong-game.com</div>
-				</div>
-			</div>
+	<SiteHeader activeNav="game" lang="en" />
 
-			<!-- Nav Links -->
-			<nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
-				<a href="#game" class="hover:text-emerald-400 transition-colors font-bold text-emerald-400">Play Online</a>
-				<a href="/en/yaku" class="hover:text-emerald-400 transition-colors flex items-center gap-1">
-					<span>Yaku Guide</span>
-					<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-500/30">All Yaku</span>
-				</a>
-				<a href="/en/calculator" class="hover:text-emerald-400 transition-colors flex items-center gap-1">
-					<span>Calculator</span>
-					<span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.2 rounded-full border border-cyan-500/30">Drills</span>
-				</a>
-				<a href="#showcase" class="hover:text-emerald-400 transition-colors">{t('nav.showcase')}</a>
-				<a href="#comparison" class="hover:text-emerald-400 transition-colors">{t('nav.comparison')}</a>
-			</nav>
+	<main class="max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 pb-16 space-y-12">
+		<!-- Interactive Riichi Mahjong Mode Selector & Game Launcher -->
+		<section id="game" class="w-full min-h-[calc(100vh-5rem)] flex flex-col justify-center items-center py-6 sm:py-10">
+			<GameModeSelector client:only="react" lang="en" targetUrl="/en/play" />
+		</section>
 
-			<!-- Action Button & Language Picker -->
-			<div class="flex items-center gap-2.5 sm:gap-3">
-				<span class="hidden lg:inline-block text-xs text-slate-400">{t('nav.noReg')}</span>
-				<LanguagePicker variant="compact" />
-				<a
-					href="#game"
-					class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-900/30 transition-all hover:scale-105 active:scale-95"
-				>
-					<Play className="w-4 h-4 fill-current" />
-					Play Game
-				</a>
-			</div>
-		</div>
-	</header>
-
-	<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
-		<!-- Hero Section -->
-		<section class="text-center space-y-5 pt-4 pb-2">
+		<!-- Hero Section & Feature Overview -->
+		<section class="text-center space-y-5 pt-6 pb-2 border-t border-slate-800/80">
 			<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
-				<Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-spin" />
-				Official Cyber Mahjong Engine (@kobalab/majiang-core) Integrated
+				<Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+				Free Online Japanese Riichi Mahjong • Instant Play in Browser
 			</div>
-			<h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
+			<h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight">
 				{t('hero.title')}
 			</h1>
 			<p class="max-w-2xl mx-auto text-sm sm:text-base text-slate-300 leading-relaxed">
-				The timeless strategy of authentic Japanese Riichi Mahjong meets modern web engineering (Astro 5 + React 19 + Tailwind v4).<br class="hidden sm:inline" />
-				Featuring hyper-realistic ivory vector SVG tiles and an intuitive, mobile-optimized interface with AI opponents.
+				Experience authentic 4-player Japanese Riichi Mahjong right in your browser.<br class="hidden sm:inline" />
+				Clean ivory vector tiles, friendly AI opponents, and step-by-step guides make it easy to learn and play.
 			</p>
-		</section>
 
-		<!-- Interactive Riichi Mahjong Game Table -->
-		<section id="game" class="space-y-6">
-			<div class="flex items-center justify-between border-b border-slate-800 pb-4">
-				<div>
-					<h2 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
-						<span class="w-2.5 h-6 rounded-full bg-emerald-500 inline-block"></span>
-						AI Game Table (Powered by majiang-core)
-					</h2>
-					<p class="text-xs sm:text-sm text-slate-400 mt-1">
-						Standard Japanese rules: 25,000 pts starting / 30,000 return, 3 Red Fives, Open Tanyao, Atozuke, and Keishiki Tenpai enabled.
-					</p>
-				</div>
+			<!-- Quick Navigation Cards for Beginners & Reference -->
+			<div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 max-w-4xl mx-auto pt-3 text-left">
+				<a
+					href="/en/guide"
+					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-amber-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
+				>
+					<div class="flex items-center gap-3 min-w-0">
+						<div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+							<BookOpen className="w-5 h-5" />
+						</div>
+						<div class="min-w-0">
+							<div class="font-bold text-white text-sm group-hover:text-amber-400 transition-colors flex items-center gap-1.5 truncate">
+								<span>How to Play</span>
+								<span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.2 rounded-full border border-amber-500/30 font-semibold">New</span>
+							</div>
+							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
+								7-step visual beginner tutorial
+							</div>
+						</div>
+					</div>
+					<ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-1 transition-all shrink-0" />
+				</a>
+
+				<a
+					href="/en/yaku"
+					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-emerald-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
+				>
+					<div class="flex items-center gap-3 min-w-0">
+						<div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+							<Sparkles className="w-5 h-5" />
+						</div>
+						<div class="min-w-0">
+							<div class="font-bold text-white text-sm group-hover:text-emerald-400 transition-colors flex items-center gap-1.5 truncate">
+								<span>Yaku Guide</span>
+								<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-500/30 font-semibold">All 38</span>
+							</div>
+							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
+								Winning hands & conditions
+							</div>
+						</div>
+					</div>
+					<ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all shrink-0" />
+				</a>
+
+				<a
+					href="/en/calculator"
+					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-cyan-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
+				>
+					<div class="flex items-center gap-3 min-w-0">
+						<div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+							<Calculator className="w-5 h-5" />
+						</div>
+						<div class="min-w-0">
+							<div class="font-bold text-white text-sm group-hover:text-cyan-400 transition-colors flex items-center gap-1.5 truncate">
+								<span>Calculator</span>
+								<span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.2 rounded-full border border-cyan-500/30 font-semibold">Drills</span>
+							</div>
+							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
+								Score simulation & Fu practice
+							</div>
+						</div>
+					</div>
+					<ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all shrink-0" />
+				</a>
 			</div>
-
-			<!-- React Game Table Component -->
-			<MahjongTable client:only="react" lang="en" />
-		</section>
-
-		<!-- Interactive Tile Showcase Component -->
-		<section id="showcase" class="space-y-6">
-			<div class="flex items-center justify-between border-b border-slate-800 pb-4">
-				<div>
-					<h2 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
-						<span class="w-2.5 h-6 rounded-full bg-emerald-500 inline-block"></span>
-						{t('showcase.title')}
-					</h2>
-					<p class="text-xs sm:text-sm text-slate-400 mt-1">
-						{t('showcase.desc')}
-					</p>
-				</div>
-			</div>
-
-			<!-- React Hydrated Component (in English) -->
-			<TileShowcase client:load lang="en" />
 		</section>
 
 		<!-- Strategic Competitive Analysis & Features -->

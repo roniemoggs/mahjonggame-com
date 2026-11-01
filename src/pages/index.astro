@@ -1,10 +1,10 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import TileShowcase from '../components/mahjong/TileShowcase';
+import { GameModeSelector } from '../components/mahjong/GameModeSelector';
 import MahjongTable from '../components/mahjong/MahjongTable';
-import LanguagePicker from '../components/LanguagePicker.astro';
+import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
-import { Sparkles, Trophy, Shield, Cpu, Smartphone, BarChart3, Users, Play, Award, BookOpen, Calculator, ArrowRight } from 'lucide-react';
+import { Sparkles, Trophy, Shield, Cpu, Smartphone, BarChart3, Users, Award, BookOpen, Calculator, ArrowRight, Play } from 'lucide-react';
 ---
 
 <Layout
@@ -13,82 +13,66 @@ import { Sparkles, Trophy, Shield, Cpu, Smartphone, BarChart3, Users, Play, Awar
 	description="登録不要ですぐに遊べる無料オンライン麻雀ゲーム。美しいSVG牌描画、AI対戦、段位戦、牌譜検討機能を備えた最新のブラウザ麻雀です。"
 >
 	<!-- Top Navigation Bar -->
-	<header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur-md sticky top-0 z-50">
-		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-			<div class="flex items-center gap-3">
-				<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-900/30 font-bold text-white text-xl">
-					🀄
-				</div>
-				<div>
-					<a href="/" class="text-lg font-black tracking-tight text-white hover:text-emerald-400 transition-colors">
-						麻雀web <span class="text-xs font-normal text-emerald-400 ml-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">無料オンライン麻雀</span>
-					</a>
-					<div class="text-[10px] text-slate-400 -mt-0.5 font-mono">麻雀ゲーム.com</div>
-				</div>
-			</div>
+	<SiteHeader activeNav="game" lang="ja" />
 
-			<!-- Nav Links -->
-			<nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
-				<a href="#game" class="hover:text-emerald-400 transition-colors font-bold text-emerald-400">オンライン対局</a>
-				<a href="/yaku" class="hover:text-emerald-400 transition-colors flex items-center gap-1">
-					<span>役一覧ガイド</span>
-					<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-500/30">全役</span>
-				</a>
-				<a href="/calculator" class="hover:text-emerald-400 transition-colors flex items-center gap-1">
-					<span>点数計算機</span>
-					<span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.2 rounded-full border border-cyan-500/30">練習ドリル</span>
-				</a>
-				<a href="#showcase" class="hover:text-emerald-400 transition-colors">牌検証</a>
-				<a href="#comparison" class="hover:text-emerald-400 transition-colors">競合比較</a>
-			</nav>
+	<main class="max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 pb-16 space-y-12">
+		<!-- Interactive Riichi Mahjong Mode Selector & Game Launcher -->
+		<section id="game" class="w-full min-h-[calc(100vh-5rem)] flex flex-col justify-center items-center py-6 sm:py-10">
+			<GameModeSelector client:only="react" lang="ja" targetUrl="/play" />
+		</section>
 
-			<!-- Action Button & Language Picker -->
-			<div class="flex items-center gap-2.5 sm:gap-3">
-				<span class="hidden lg:inline-block text-xs text-slate-400">登録不要・即座に対局</span>
-				<LanguagePicker variant="compact" />
-				<a
-					href="#game"
-					class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-900/30 transition-all hover:scale-105 active:scale-95"
-				>
-					<Play className="w-4 h-4 fill-current" />
-					対局開始
-				</a>
-			</div>
-		</div>
-	</header>
-
-	<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
-		<!-- Hero Section -->
-		<section class="text-center space-y-5 pt-4 pb-2">
+		<!-- Hero Section & Quick Links -->
+		<section class="text-center space-y-5 pt-6 pb-2 border-t border-slate-800/80">
 			<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
-				<Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-spin" />
-				電脳麻将エンジン（@kobalab/majiang-core）完全統合
+				<Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+				登録不要 • ブラウザですぐに遊べる無料オンライン麻雀
 			</div>
-			<h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white font-['Zen_Maru_Gothic'] leading-tight">
+			<h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white font-['Zen_Maru_Gothic'] leading-tight">
 				麻雀web - 無料オンライン麻雀
 			</h1>
 			<p class="max-w-2xl mx-auto text-sm sm:text-base text-slate-300 leading-relaxed">
-				伝統的な麻雀の奥深さと、最先端のモダンWeb技術（Astro 5 + React 19 + Tailwind v4）が融合。<br class="hidden sm:inline" />
-				電脳麻将の公式思考ルーチン（AI）によるリアル対戦、SVGベクター牌、直感的な打牌操作を提供します。
+				日本の本格的な四人麻雀（リーチ麻雀）をブラウザで手軽にプレイ。<br class="hidden sm:inline" />
+				美しいベクター牌、親切なAI対戦、初心者向けガイド付きで誰でも安心して楽しめます。
 			</p>
 
 			<!-- Interactive Tools Quick Access -->
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-3xl mx-auto pt-2 text-left">
+			<div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 max-w-4xl mx-auto pt-3 text-left">
 				<a
-					href="/yaku"
-					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-emerald-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-4"
+					href="/guide"
+					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-amber-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
 				>
-					<div class="flex items-center gap-3">
-						<div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+					<div class="flex items-center gap-3 min-w-0">
+						<div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
 							<BookOpen className="w-5 h-5" />
 						</div>
-						<div>
-							<div class="font-bold text-white text-sm group-hover:text-emerald-400 transition-colors flex items-center gap-1.5">
-								<span>役一覧ガイド（全手牌付き）</span>
-								<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-500/30">全役</span>
+						<div class="min-w-0">
+							<div class="font-bold text-white text-sm group-hover:text-amber-400 transition-colors flex items-center gap-1.5 truncate">
+								<span>ルール入門</span>
+								<span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.2 rounded-full border border-amber-500/30 font-semibold">入門</span>
 							</div>
-							<div class="text-xs text-slate-400 mt-0.5">
-								1翻から役満まで全条件＆SVG手牌サンプル
+							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
+								7ステップで覚える初心者基本
+							</div>
+						</div>
+					</div>
+					<ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-1 transition-all shrink-0" />
+				</a>
+
+				<a
+					href="/yaku"
+					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-emerald-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
+				>
+					<div class="flex items-center gap-3 min-w-0">
+						<div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+							<Sparkles className="w-5 h-5" />
+						</div>
+						<div class="min-w-0">
+							<div class="font-bold text-white text-sm group-hover:text-emerald-400 transition-colors flex items-center gap-1.5 truncate">
+								<span>役一覧ガイド</span>
+								<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-500/30 font-semibold">全38役</span>
+							</div>
+							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
+								1翻から役満まで手牌サンプル
 							</div>
 						</div>
 					</div>
@@ -97,61 +81,25 @@ import { Sparkles, Trophy, Shield, Cpu, Smartphone, BarChart3, Users, Play, Awar
 
 				<a
 					href="/calculator"
-					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-cyan-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-4"
+					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-cyan-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
 				>
-					<div class="flex items-center gap-3">
+					<div class="flex items-center gap-3 min-w-0">
 						<div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
 							<Calculator className="w-5 h-5" />
 						</div>
-						<div>
-							<div class="font-bold text-white text-sm group-hover:text-cyan-400 transition-colors flex items-center gap-1.5">
-								<span>点数計算シミュレーター</span>
-								<span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.2 rounded-full border border-cyan-500/30">練習ドリル</span>
+						<div class="min-w-0">
+							<div class="font-bold text-white text-sm group-hover:text-cyan-400 transition-colors flex items-center gap-1.5 truncate">
+								<span>点数計算機</span>
+								<span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.2 rounded-full border border-cyan-500/30 font-semibold">練習</span>
 							</div>
-							<div class="text-xs text-slate-400 mt-0.5">
-								符・翻・点数授受の自動計算＆クイズ
+							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
+								符・翻・点数授受シミュレータ
 							</div>
 						</div>
 					</div>
 					<ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all shrink-0" />
 				</a>
 			</div>
-		</section>
-
-		<!-- Interactive Riichi Mahjong Game Table -->
-		<section id="game" class="space-y-6">
-			<div class="flex items-center justify-between border-b border-slate-800 pb-4">
-				<div>
-					<h2 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
-						<span class="w-2.5 h-6 rounded-full bg-emerald-500 inline-block"></span>
-						AI対局卓（電脳麻将コアエンジン搭載）
-					</h2>
-					<p class="text-xs sm:text-sm text-slate-400 mt-1">
-						25,000点持ち / 30,000点返し・赤ドラ3枚・喰い断あり・後付けあり・形式テンパイありの標準日本プロ連盟/天鳳ルール。
-					</p>
-				</div>
-			</div>
-
-			<!-- React Game Table Component -->
-			<MahjongTable client:only="react" lang="ja" />
-		</section>
-
-		<!-- Interactive Tile Showcase Component -->
-		<section id="showcase" class="space-y-6">
-			<div class="flex items-center justify-between border-b border-slate-800 pb-4">
-				<div>
-					<h2 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
-						<span class="w-2.5 h-6 rounded-full bg-emerald-500 inline-block"></span>
-						牌コンポーネント実機デモ（MahjongTile）
-					</h2>
-					<p class="text-xs sm:text-sm text-slate-400 mt-1">
-						萬子・筒子・索子・字牌・赤ドラ・横倒し（リーチ・鳴き）・伏せ牌（裏向き）を完全サポート。
-					</p>
-				</div>
-			</div>
-
-			<!-- React Hydrated Component -->
-			<TileShowcase client:load lang="ja" />
 		</section>
 
 		<!-- Strategic Competitive Analysis: Surpassing web-jong.com/game/tensei/ -->

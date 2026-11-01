@@ -1,0 +1,15 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import RiichiGameBoard from '../../components/mahjong/RiichiGameBoard';
+import '../../styles/riichi-board.css';
+---
+
+<Layout
+	lang="en"
+	title="Play Riichi Mahjong Online - Japanese 4-Player Mahjong | Mahjong-Game.com"
+	description="Play authentic Japanese Riichi Mahjong online against smart AI opponents on an arcade-style luxury felt table with 3D tiles."
+>
+	<main class="w-screen h-screen overflow-hidden bg-[#070809]">
+		<RiichiGameBoard client:only="react" lang="en" />
+	</main>
+</Layout>

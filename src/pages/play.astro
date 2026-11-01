@@ -1,0 +1,15 @@
+---
+import Layout from '../layouts/Layout.astro';
+import RiichiGameBoard from '../components/mahjong/RiichiGameBoard';
+import '../styles/riichi-board.css';
+---
+
+<Layout
+	lang="ja"
+	title="対局中 - 本格オンラインリーチ麻雀 | 麻雀ゲーム.com"
+	description="本格的な日本式四人麻雀（リーチ麻雀）をブラウザで対局。リアルな雀卓と3D牌、親切なAI対戦。"
+>
+	<main class="w-screen h-screen overflow-hidden bg-[#070809]">
+		<RiichiGameBoard client:only="react" lang="ja" />
+	</main>
+</Layout>

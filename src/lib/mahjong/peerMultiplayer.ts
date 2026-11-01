@@ -293,7 +293,8 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
 
       this.startSafetyTimer(() => {
         // Discard first available tile if timed out
-        const defaultTile = this._shoupai ? this._shoupai.get_dapai()[0] : 'm1';
+        const shoupai = (this as any)._shoupai || this.shoupai;
+        const defaultTile = shoupai ? shoupai.get_dapai()[0] : 'm1';
         this.reply({ dapai: defaultTile });
       });
     } else {
@@ -399,8 +400,11 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
    * Calculates turn actions (discard, riichi, tsumo, ankan) for guest
    */
   private computeTurnActions(): AvailableActions {
-    const shoupai = this._shoupai;
-    const rule = this._rule;
+    const shoupai = (this as any)._shoupai || this.shoupai;
+    const rule = (this as any)._rule;
+    const model = (this as any)._model;
+    const menfeng = (this as any)._menfeng;
+    const zhuangfeng = (this as any)._zhuangfeng;
     if (!shoupai) return this.emptyActions();
 
     const discardableTiles = (shoupai.get_dapai(rule['喰い替え許可レベル']) || []).map((t: string) =>
@@ -413,9 +417,9 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
     if (
       rule['一発あり'] !== undefined &&
       shoupai._menzen &&
-      !this._model.lizhi[this._menfeng] &&
-      this._model.defen[this._menfeng] >= 1000 &&
-      this._model.shan.paishu >= 4
+      !model.lizhi[menfeng] &&
+      model.defen[menfeng] >= 1000 &&
+      model.shan.paishu >= 4
     ) {
       const lizhiTiles = shoupai.get_lizhi_dapai(rule['喰い替え許可レベル']);
       if (lizhiTiles && lizhiTiles.length > 0) {
@@ -427,11 +431,11 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
     // Tsumo check
     const canTsumo = !!(
       rule &&
-      Majiang.Util.hule(
+      (Majiang.Util as any).hule(
         shoupai,
         null,
-        this._zhuangfeng,
-        this._menfeng,
+        zhuangfeng,
+        menfeng,
         rule['場数'],
         rule['クイタンあり'],
         rule['後付けあり'],
@@ -469,22 +473,25 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
   }
 
   private computeCallActions(dapai: any): AvailableActions {
-    const shoupai = this._shoupai;
-    const rule = this._rule;
+    const shoupai = (this as any)._shoupai || this.shoupai;
+    const rule = (this as any)._rule;
+    const model = (this as any)._model;
+    const menfeng = (this as any)._menfeng;
+    const zhuangfeng = (this as any)._zhuangfeng;
     if (!shoupai) return this.emptyActions();
 
     const tile = dapai.p;
     const fromSeat = dapai.l;
-    const isKamicha = (fromSeat + 1) % 4 === this._menfeng;
+    const isKamicha = (fromSeat + 1) % 4 === menfeng;
 
     // Ron check
     const canRon = !!(
       rule &&
-      Majiang.Util.hule(
+      (Majiang.Util as any).hule(
         shoupai,
         tile + '-',
-        this._zhuangfeng,
-        this._menfeng,
+        zhuangfeng,
+        menfeng,
         rule['場数'],
         rule['クイタンあり'],
         rule['後付けあり'],
@@ -494,7 +501,7 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
 
     // Chi check (Kamicha discard only)
     const chiOptions: ChiOption[] = [];
-    if (isKamicha && !this._model.lizhi[this._menfeng]) {
+    if (isKamicha && !model.lizhi[menfeng]) {
       const chiMelds = shoupai.get_chi_mianzi(tile, rule['喰い替え許可レベル']) || [];
       for (const m of chiMelds) {
         const pm = parseMeld(m);
@@ -504,7 +511,7 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
 
     // Pon check
     const pengOptions: PengOption[] = [];
-    if (!this._model.lizhi[this._menfeng]) {
+    if (!model.lizhi[menfeng]) {
       const pengMelds = shoupai.get_peng_mianzi(tile) || [];
       for (const m of pengMelds) {
         const pm = parseMeld(m);
@@ -514,7 +521,7 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
 
     // Minkan check
     const gangOptions: GangOption[] = [];
-    if (!this._model.lizhi[this._menfeng] && this._model.shan.paishu > 0) {
+    if (!model.lizhi[menfeng] && model.shan.paishu > 0) {
       const minkanMelds = shoupai.get_gang_mianzi(tile) || [];
       for (const m of minkanMelds) {
         const pm = parseMeld(m);
@@ -539,7 +546,7 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
   }
 
   private computeDiscardOnlyActions(): AvailableActions {
-    const shoupai = this._shoupai;
+    const shoupai = (this as any)._shoupai || this.shoupai;
     if (!shoupai) return this.emptyActions();
     const discardableTiles = (shoupai.get_dapai(this._rule['喰い替え許可レベル']) || []).map((t: string) =>
       toStandardTile(t)
@@ -1056,7 +1063,7 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
       }
     }
 
-    const canTsumo = !!Majiang.Util.hule(
+    const canTsumo = !!(Majiang.Util as any).hule(
       shoupai,
       null,
       this._game?.model.zhuangfeng,
@@ -1084,13 +1091,13 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
   }
 
   public computeHostCallActions(dapai: any) {
-    const shoupai = this._humanHostPlayer?._shoupai;
+    const shoupai = (this._humanHostPlayer as any)?._shoupai || this._humanHostPlayer?.shoupai;
     if (!shoupai) return;
 
     const tile = dapai.p;
     const isKamicha = dapai.l === 3;
 
-    const canRon = !!Majiang.Util.hule(
+    const canRon = !!(Majiang.Util as any).hule(
       shoupai,
       tile + '-',
       this._game?.model.zhuangfeng,
@@ -1102,7 +1109,7 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     );
 
     const chiOptions: ChiOption[] = [];
-    if (isKamicha && !this._game?.model.lizhi[0]) {
+    if (isKamicha && !(this._game?.model as any)?.lizhi?.[0]) {
       const chiMelds = shoupai.get_chi_mianzi(tile, this._rule['喰い替え許可レベル']) || [];
       for (const m of chiMelds) {
         const pm = parseMeld(m);

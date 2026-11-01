@@ -376,7 +376,7 @@ export function calculateHandScore(options: CalculationOptions): ScoreCalculatio
       rongpaiParam = `${mWinTile}-`;
     }
 
-    const param = Majiang.Util.hule_param({
+    const param = (Majiang.Util as any).hule_param({
       zhuangfeng: roundWind,
       menfeng: seatWind,
       baopai: doraIndicators.map(toMajiangTile),
@@ -468,7 +468,7 @@ export function calculateHandScore(options: CalculationOptions): ScoreCalculatio
 
     if (winType === 'ron') {
       ronAmount = baseDefen + honbaPoints;
-      paymentSummary = `放銃者から ${ronAmount.toLocaleString()}点 支払い`;
+      paymentSummary = `放銃者から ${(ronAmount ?? 0).toLocaleString()}点 支払い`;
       if (riichiStickPoints > 0) {
         paymentSummary += `（＋供託棒 ${riichiStickPoints.toLocaleString()}点）`;
       }
