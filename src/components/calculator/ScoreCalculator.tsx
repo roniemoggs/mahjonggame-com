@@ -227,19 +227,19 @@ const QUIZ_EN: Record<string, { title: string; scoreDisplay: string; explanation
     explanation: 'Fully Concealed Tsumo (1 Han) + Pinfu (1 Han) = 2 Han. Pinfu Tsumo is the only exception in Mahjong where the 2 Tsumo Fu is waived, remaining fixed at 20 Fu. 20 Fu 2 Han as non-dealer pays 400 from non-dealers, 700 from dealer (total 1,500 pts).',
   },
   'q2': {
-    title: 'Seven Pairs (Chiitoitsu) Fu and Score Rule',
-    scoreDisplay: 'Non-Dealer 1,600 / 3,200 pts (Total 6,400 pts)',
-    explanation: 'Seven Pairs is always fixed at 25 Fu. Combined with Riichi (1) + Chiitoitsu (2) + Tsumo (1) + Dora 1 = 5 Han, which reaches Mangan (8,000 pts / 2,000-4,000 tsumo).',
+    title: 'Menzen Ron 40 Fu 1 Han Calculation',
+    scoreDisplay: 'Non-Dealer 1,300 pts',
+    explanation: 'Yakuhai White Dragon (1 Han). Base 20 Fu + 8 Fu (concealed honor triplet) + 10 Fu (Menzen Ron) = 38 Fu, rounded up to 40 Fu. 40 Fu 1 Han as non-dealer is 1,300 pts.',
   },
   'q3': {
-    title: 'Dealer Tanyao Ron (40 Fu 3 Han)',
-    scoreDisplay: 'Dealer Ron 11,600 pts',
-    explanation: 'Base 20 Fu + Menzen Ron 10 Fu + 8 Fu (Honor/Terminal concealed triplet) + 2 Fu (wait) = 40 Fu. 40 Fu 3 Han for dealer results in 7,700 pts.',
+    title: 'Seven Pairs (Chiitoitsu) Fu and Score Rule',
+    scoreDisplay: 'Non-Dealer 3,200 pts',
+    explanation: 'Riichi (1 Han) + Chiitoitsu (2 Han) = 3 Han. Seven Pairs is always fixed at 25 Fu with no wait or pair fu added. 25 Fu 3 Han as non-dealer is 3,200 pts.',
   },
   'q4': {
-    title: 'Dragon Triplet Concealed Hand Fu Calculation',
-    scoreDisplay: 'Non-Dealer 5,200 pts',
-    explanation: 'Base 20 Fu + Menzen Ron 10 Fu + 8 Fu (White Dragon concealed triplet) + 2 Fu (Kanchan wait) = 40 Fu. 40 Fu 3 Han as non-dealer is 5,200 pts.',
+    title: 'High Fu Concealed Triplets Hand (50 Fu)',
+    scoreDisplay: 'Dealer 4,800 pts',
+    explanation: 'Seat Wind East (1 Han) + Round Wind East (1 Han) = Double East (2 Han). Base 20 Fu + 8 Fu (1m concealed triplet) + 8 Fu (East concealed triplet) + 2 Fu (9s Tanki wait) + 10 Fu (Menzen Ron) = 48 Fu, rounded up to 50 Fu. 50 Fu 2 Han as dealer is 4,800 pts.',
   },
   'q5': {
     title: 'High Fu Concealed Triplets Hand',

@@ -131,14 +131,10 @@ export function useMahjongGame(initialOptions: MahjongGameOptions = {}): UseMahj
   }, []);
 
   const startNewGame = useCallback((options?: MahjongGameOptions) => {
-    if (options) {
-      engineRef.current?.stop();
-      engineRef.current = new MahjongGameEngine(options);
-      engineRef.current.onStateChange((state) => {
-        setGameState({ ...state });
-      });
+    if (engineRef.current) {
+      engineRef.current.start(options);
+      setGameState({ ...engineRef.current.getState() });
     }
-    engineRef.current?.start();
   }, []);
 
   const nextRound = useCallback(() => {

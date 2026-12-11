@@ -1,253 +1,279 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { HomeHeroSection } from '../components/mahjong/HomeHeroSection';
 import { GameModeSelector } from '../components/mahjong/GameModeSelector';
-import MahjongTable from '../components/mahjong/MahjongTable';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
-import { Sparkles, Trophy, Shield, Cpu, Smartphone, BarChart3, Users, Award, BookOpen, Calculator, ArrowRight, Play } from 'lucide-react';
+import {
+  Sparkles,
+  Trophy,
+  Shield,
+  Cpu,
+  Smartphone,
+  BarChart3,
+  Users,
+  Award,
+  BookOpen,
+  Calculator,
+  ArrowRight,
+  Bot,
+  Zap,
+} from 'lucide-react';
 ---
 
 <Layout
 	lang="ja"
-	title="麻雀web - 無料オンライン麻雀 | 麻雀ゲーム.com"
-	description="登録不要ですぐに遊べる無料オンライン麻雀ゲーム。美しいSVG牌描画、AI対戦、段位戦、牌譜検討機能を備えた最新のブラウザ麻雀です。"
+	title="麻雀ゲーム.com - 本格オンラインリーチ麻雀 | 登録不要・無料即対局"
+	description="ページを開いてタップするだけで、すぐに本物の麻雀卓へ。人間らしい思考AIや世界中のプレイヤーと、登録不要・ダウンロード不要・広告ゼロで楽しめる本格日本式四人麻雀（リーチ麻雀）です。"
 >
 	<!-- Top Navigation Bar -->
 	<SiteHeader activeNav="game" lang="ja" />
 
-	<main class="max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 pb-16 space-y-12">
-		<!-- Interactive Riichi Mahjong Mode Selector & Game Launcher -->
-		<section id="game" class="w-full min-h-[calc(100vh-5rem)] flex flex-col justify-center items-center py-6 sm:py-10">
-			<GameModeSelector client:only="react" lang="ja" targetUrl="/play" />
-		</section>
+	<main class="w-full pb-20 space-y-16">
+		<!-- Hero Section Matching Reference: Lush Green Felt, Gold Champagne Typography, 3D Floating Tiles -->
+		<HomeHeroSection client:load lang="ja" />
 
-		<!-- Hero Section & Quick Links -->
-		<section class="text-center space-y-5 pt-6 pb-2 border-t border-slate-800/80">
-			<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
-				<Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-				登録不要 • ブラウザですぐに遊べる無料オンライン麻雀
-			</div>
-			<h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white font-['Zen_Maru_Gothic'] leading-tight">
-				麻雀web - 無料オンライン麻雀
-			</h1>
-			<p class="max-w-2xl mx-auto text-sm sm:text-base text-slate-300 leading-relaxed">
-				日本の本格的な四人麻雀（リーチ麻雀）をブラウザで手軽にプレイ。<br class="hidden sm:inline" />
-				美しいベクター牌、親切なAI対戦、初心者向けガイド付きで誰でも安心して楽しめます。
-			</p>
-
-			<!-- Interactive Tools Quick Access -->
-			<div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 max-w-4xl mx-auto pt-3 text-left">
+		<!-- Quick Access Tool Cards (Rules, Yaku, Calculator) -->
+		<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+			<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+				{/* Card 1: Beginner Guide */}
 				<a
 					href="/guide"
-					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-amber-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
+					class="group p-5 rounded-2xl bg-[#14372a]/90 hover:bg-[#194334] border border-[#26533f] hover:border-[#dfbf7c]/60 transition-all duration-200 shadow-xl flex items-center justify-between gap-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#dfbf7c]"
 				>
-					<div class="flex items-center gap-3 min-w-0">
-						<div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-							<BookOpen className="w-5 h-5" />
+					<div class="flex items-center gap-3.5 min-w-0">
+						<div class="w-12 h-12 rounded-xl bg-[#dfbf7c]/15 text-[#dfbf7c] border border-[#dfbf7c]/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+							<BookOpen className="w-6 h-6" />
 						</div>
 						<div class="min-w-0">
-							<div class="font-bold text-white text-sm group-hover:text-amber-400 transition-colors flex items-center gap-1.5 truncate">
-								<span>ルール入門</span>
-								<span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.2 rounded-full border border-amber-500/30 font-semibold">入門</span>
+							<div class="font-bold text-[#f5ebd6] text-sm group-hover:text-[#dfbf7c] transition-colors flex items-center gap-2 truncate font-serif">
+								<span>ルール入門ガイド</span>
+								<span class="text-[10px] bg-[#dfbf7c]/20 text-[#dfbf7c] px-2 py-0.5 rounded-full border border-[#dfbf7c]/40 font-bold font-sans">入門</span>
 							</div>
-							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
-								7ステップで覚える初心者基本
+							<div class="text-xs text-[#9eb8aa] mt-1 truncate">
+								7ステップで覚える初心者基本とアガリ形
 							</div>
 						</div>
 					</div>
-					<ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-1 transition-all shrink-0" />
+					<ArrowRight className="w-5 h-5 text-[#6c8e7e] group-hover:text-[#dfbf7c] group-hover:translate-x-1 transition-all shrink-0" />
 				</a>
 
+				{/* Card 2: Yaku Encyclopedia */}
 				<a
 					href="/yaku"
-					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-emerald-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
+					class="group p-5 rounded-2xl bg-[#14372a]/90 hover:bg-[#194334] border border-[#26533f] hover:border-[#dfbf7c]/60 transition-all duration-200 shadow-xl flex items-center justify-between gap-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#dfbf7c]"
 				>
-					<div class="flex items-center gap-3 min-w-0">
-						<div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-							<Sparkles className="w-5 h-5" />
+					<div class="flex items-center gap-3.5 min-w-0">
+						<div class="w-12 h-12 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+							<Sparkles className="w-6 h-6" />
 						</div>
 						<div class="min-w-0">
-							<div class="font-bold text-white text-sm group-hover:text-emerald-400 transition-colors flex items-center gap-1.5 truncate">
-								<span>役一覧ガイド</span>
-								<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-500/30 font-semibold">全38役</span>
+							<div class="font-bold text-[#f5ebd6] text-sm group-hover:text-[#dfbf7c] transition-colors flex items-center gap-2 truncate font-serif">
+								<span>麻雀役一覧・全38役</span>
+								<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/40 font-bold font-sans">役一覧</span>
 							</div>
-							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
-								1翻から役満まで手牌サンプル
+							<div class="text-xs text-[#9eb8aa] mt-1 truncate">
+								1翻から役満まで美しい手牌サンプル
 							</div>
 						</div>
 					</div>
-					<ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all shrink-0" />
+					<ArrowRight className="w-5 h-5 text-[#6c8e7e] group-hover:text-[#dfbf7c] group-hover:translate-x-1 transition-all shrink-0" />
 				</a>
 
+				{/* Card 3: Score Calculator */}
 				<a
 					href="/calculator"
-					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-cyan-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
+					class="group p-5 rounded-2xl bg-[#14372a]/90 hover:bg-[#194334] border border-[#26533f] hover:border-[#dfbf7c]/60 transition-all duration-200 shadow-xl flex items-center justify-between gap-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#dfbf7c]"
 				>
-					<div class="flex items-center gap-3 min-w-0">
-						<div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-							<Calculator className="w-5 h-5" />
+					<div class="flex items-center gap-3.5 min-w-0">
+						<div class="w-12 h-12 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+							<Calculator className="w-6 h-6" />
 						</div>
 						<div class="min-w-0">
-							<div class="font-bold text-white text-sm group-hover:text-cyan-400 transition-colors flex items-center gap-1.5 truncate">
-								<span>点数計算機</span>
-								<span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.2 rounded-full border border-cyan-500/30 font-semibold">練習</span>
+							<div class="font-bold text-[#f5ebd6] text-sm group-hover:text-[#dfbf7c] transition-colors flex items-center gap-2 truncate font-serif">
+								<span>点数計算 ＆ 特訓ドリル</span>
+								<span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full border border-cyan-500/40 font-bold font-sans">特訓</span>
 							</div>
-							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
-								符・翻・点数授受シミュレータ
+							<div class="text-xs text-[#9eb8aa] mt-1 truncate">
+								符・翻・点数授受シミュレーター＆練習
 							</div>
 						</div>
 					</div>
-					<ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all shrink-0" />
+					<ArrowRight className="w-5 h-5 text-[#6c8e7e] group-hover:text-[#dfbf7c] group-hover:translate-x-1 transition-all shrink-0" />
 				</a>
 			</div>
 		</section>
 
-		<!-- Strategic Competitive Analysis: Surpassing web-jong.com/game/tensei/ -->
-		<section id="comparison" class="space-y-8 pt-4">
-			<div class="border-b border-slate-800 pb-4">
-				<div class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-amber-500/10 text-amber-300 text-xs font-bold border border-amber-500/20 mb-2">
-					<Trophy className="w-3.5 h-3.5" />
-					競合サイト（麻雀天聖 / web-jong.com）徹底分析＆差別化戦略
+		<!-- AI Game Mode Selector & Character Setup Section -->
+		<section id="ai-game-launcher" class="scroll-mt-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+			<div class="text-center mb-8 space-y-2">
+				<div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#1b4333] border border-[#2b5e49] text-xs font-bold text-[#dfbf7c]">
+					<Bot className="w-3.5 h-3.5" />
+					<span>AI 対局セレクト</span>
 				</div>
-				<h2 class="text-2xl sm:text-3xl font-extrabold text-white">
-					なぜ我々の麻雀ゲームが選ばれるのか
+				<h2 class="text-2xl sm:text-4xl font-bold text-[#f5ebd6] font-serif">
+					対局設定 ＆ キャラクター選択
 				</h2>
-				<p class="text-sm text-slate-400 mt-2 max-w-3xl">
-					長年親しまれてきた競合「麻雀天聖（web-jong.com/game/tensei/）」の長所（軽快さ、登録不要、豊富なルール）を継承しつつ、現代プレイヤーが求める圧倒的品質でアップデートします。
+				<p class="text-sm text-[#9eb8aa] max-w-xl mx-auto">
+					難易度や対局形式（東風戦・東南戦）を選び、お好みのパートナーキャラと一緒に白熱の対局へ。
+				</p>
+			</div>
+
+			<div class="flex justify-center">
+				<GameModeSelector client:only="react" lang="ja" targetUrl="/play" />
+			</div>
+		</section>
+
+		<!-- Strategic Competitive Advantages (Why choose our game) -->
+		<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+			<div class="border-b border-[#1f4a38] pb-6">
+				<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#dfbf7c]/15 text-[#dfbf7c] text-xs font-bold border border-[#dfbf7c]/30 mb-3">
+					<Trophy className="w-3.5 h-3.5" />
+					<span>次世代ブラウザ麻雀の圧倒的クオリティ</span>
+				</div>
+				<h2 class="text-2xl sm:text-3xl font-extrabold text-[#f5ebd6] font-serif">
+					なぜ「麻雀ゲーム.com」が選ばれるのか
+				</h2>
+				<p class="text-sm text-[#9eb8aa] mt-2 max-w-3xl leading-relaxed">
+					長年親しまれてきた競合サイト（麻雀天聖等）の長所（軽快さ、登録不要、豊富なルール）を継承しつつ、現代プレイヤーが求める圧倒的品質（SVGベクター牌、広告ゼロ、スマホ最適化、友人戦リンク）で進化させました。
 				</p>
 			</div>
 
 			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 				<!-- Item 1: Visuals & Responsiveness -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-emerald-950 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold">
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-[#dfbf7c] font-bold">
 						<Smartphone className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">1. スマホ完全最適化 ＆ ベクター描画</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">1. スマホ完全最適化 ＆ ベクター描画</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300">
-							<span class="font-bold">❌ 競合の課題:</span> 固定解像度Canvasのため、Retinaディスプレイや最新スマホで牌がぼやけ、ピンチズームが必要。
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ 従来の課題:</span> 固定解像度Canvasのため、Retinaディスプレイや最新スマホで牌がぼやけ、ピンチズームが必要。
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							<span class="font-bold">✨ 当サイトの改善:</span> 100% SVGベクター描画。4Kディスプレイでも一切ぼやけず、モバイル縦画面・横画面どちらにも完全レスポンシブ適応。
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ 当サイトの改善:</span> 100% SVGベクター描画。4Kディスプレイでも一切ぼやけず、スマホ縦横画面に完全レスポンシブ。
 						</div>
 					</div>
 				</div>
 
-				<!-- Item 2: Modern Dark Mode & Aesthetic -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-cyan-950 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-bold">
+				<!-- Item 2: Zero Ads & Immersion -->
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-cyan-300 font-bold">
 						<Shield className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">2. 広告ゼロ ＆ 没入ダークモード</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">2. 広告ゼロ ＆ 没入ダーク雀卓</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300">
-							<span class="font-bold">❌ 競合の課題:</span> 画面周囲に点滅するバナー広告や誤タップを誘う配置が多く、対局への集中を阻害。
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ 従来の課題:</span> 画面周囲に点滅バナー広告や誤タップを誘う配置が多く、対局への集中を阻害。
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							<span class="font-bold">✨ 当サイトの改善:</span> クリーンで洗練された高級感あるダークモード＆エメラルド卓。誤操作を招く広告配置を排除。
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ 当サイトの改善:</span> クリーンで洗練された高級感ある深緑ラシャ卓。誤操作を招く広告配置を完全排除。
 						</div>
 					</div>
 				</div>
 
-				<!-- Item 3: Smart AI Opponents -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-purple-950 border border-purple-500/30 flex items-center justify-center text-purple-400 font-bold">
+				<!-- Item 3: Smart AI -->
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-purple-300 font-bold">
 						<Cpu className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">3. 人間らしい押し引き思考AI</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">3. 人間らしい押し引き思考AI</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300">
-							<span class="font-bold">❌ 競合の課題:</span> CPUの牌効率が画一的で、リーチに対して不自然なベタオリや不条理な見逃しが散見される。
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ 従来の課題:</span> CPUの牌効率が画一的で、リーチに対して不自然なベタオリや不条理な見逃しが散見される。
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							<span class="font-bold">✨ 当サイトの改善:</span> 電脳麻将・天鳳特化の思考ロジックを採用。初級〜最高峰まで自然で実戦的な相手と対戦可能。
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ 当サイトの改善:</span> 電脳麻将の思考ロジックを採用。初心者向けから鋭い攻守判断の上級まで実戦的な相手と対戦可能。
 						</div>
 					</div>
 				</div>
 
-				<!-- Item 4: Instant Play & PWA -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-amber-950 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold">
+				<!-- Item 4: Instant Boot & PWA -->
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-amber-300 font-bold">
 						<Award className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">4. 0秒起動 ＆ オフラインPWA</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">4. 0秒起動 ＆ オフラインPWA</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300">
-							<span class="font-bold">❌ 競合の課題:</span> ページを開くたびに全アセットを再読込し、電波の悪い場所では動かない。
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ 従来の課題:</span> ページを開くたびに重いアセットを再読込し、電波の悪い場所では動かない。
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							<span class="font-bold">✨ 当サイトの改善:</span> Astroによる超高速静的生成とService Workerキャッシュ。地下鉄やオフラインでも即プレイ。
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ 当サイトの改善:</span> 超高速静的最適化とブラウザキャッシュ。地下鉄移動中やオフライン環境でも即座に起動。
 						</div>
 					</div>
 				</div>
 
-				<!-- Item 5: Replay & Analytics -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-blue-950 border border-blue-500/30 flex items-center justify-center text-blue-400 font-bold">
+				<!-- Item 5: Game Replay & Analysis -->
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-blue-300 font-bold">
 						<BarChart3 className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">5. 牌譜再生 ＆ グラフ戦績分析</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">5. 牌譜再生 ＆ グラフ戦績分析</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300">
-							<span class="font-bold">❌ 競合の課題:</span> グラフ描画が古く、局ごとの詳しい打牌ログ（牌譜）を1巡ずつ振り返ることができない。
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ 従来の課題:</span> 局ごとの詳しい打牌ログ（牌譜）を1巡ずつ振り返ることができない。
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							<span class="font-bold">✨ 当サイトの改善:</span> 点数推移グラフ、和了率・放銃率・立直率のレーダーチャート、1巡ごとの牌譜リプレイ・分岐シミュレータを実装可能。
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ 当サイトの改善:</span> 点数推移グラフ、和了率・放銃率・立直率の統計、牌譜リプレイ検討を完備。
 						</div>
 					</div>
 				</div>
 
-				<!-- Item 6: Multiplayer & Friend Links -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-rose-950 border border-rose-500/30 flex items-center justify-center text-rose-400 font-bold">
+				<!-- Item 6: URL Multiplayer Friends -->
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-rose-300 font-bold">
 						<Users className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">6. URL共有ですぐ遊べる友人戦</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">6. URL共有ですぐ遊べる友人戦</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300">
-							<span class="font-bold">❌ 競合の課題:</span> 完全CPU対戦専用で、友達とオンラインで遊ぶことができない。
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ 従来の課題:</span> 完全CPU対戦専用で、友達とオンラインで遊ぶことができない。
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							<span class="font-bold">✨ 当サイトの改善:</span> URLをLINEやDiscordでシェアするだけで即座に合流できる友人対局機能（足りない枠はCPUが自動参戦）。
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ 当サイトの改善:</span> URLをLINEやDiscordでシェアするだけで即座に合流できる友人対局機能（足りない枠はCPUが自動参戦）。
 						</div>
 					</div>
 				</div>
 			</div>
 		</section>
 
-		<!-- Rules and Settings Overview -->
-		<section id="rules" class="bg-slate-900/40 border border-slate-800 rounded-2xl p-8 backdrop-blur-sm">
-			<h3 class="text-xl font-bold text-white mb-4">対応予定のルール設定（天聖互換 ＋ 競技ルール）</h3>
-			<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">試合形式</div>
-					<div class="font-bold text-white mt-0.5">東風戦 / 東南戦</div>
-				</div>
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">人数形式</div>
-					<div class="font-bold text-white mt-0.5">四人麻雀 / 三人麻雀</div>
-				</div>
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">赤ドラ</div>
-					<div class="font-bold text-emerald-400 mt-0.5">あり（各1枚） / なし</div>
-				</div>
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">喰いタン</div>
-					<div class="font-bold text-emerald-400 mt-0.5">あり / なし</div>
-				</div>
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">トビ終了</div>
-					<div class="font-bold text-white mt-0.5">あり（ハコ割れ）</div>
-				</div>
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">CPU難易度</div>
-					<div class="font-bold text-purple-400 mt-0.5">初級 / 中級 / 上級 / 鬼神</div>
+		<!-- Rules and Settings Overview Grid -->
+		<section id="rules" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+			<div class="bg-[#112f23]/90 border border-[#23543f] rounded-3xl p-6 sm:p-8 backdrop-blur-sm shadow-xl">
+				<h3 class="text-xl font-bold text-[#f5ebd6] font-serif mb-5 flex items-center gap-2">
+					<span>対応ルール設定（天聖互換 ＋ 競技麻雀公式）</span>
+				</h3>
+				<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">試合形式</div>
+						<div class="font-bold text-[#f5ebd6] mt-1 text-sm">東風戦 / 東南戦</div>
+					</div>
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">人数形式</div>
+						<div class="font-bold text-[#f5ebd6] mt-1 text-sm">四人麻雀 / 三人麻雀</div>
+					</div>
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">赤ドラ</div>
+						<div class="font-bold text-[#dfbf7c] mt-1 text-sm">あり（各1枚） / なし</div>
+					</div>
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">喰いタン</div>
+						<div class="font-bold text-[#dfbf7c] mt-1 text-sm">あり / なし</div>
+					</div>
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">トビ終了</div>
+						<div class="font-bold text-[#f5ebd6] mt-1 text-sm">あり（ハコ割れ）</div>
+					</div>
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">CPU難易度</div>
+						<div class="font-bold text-emerald-300 mt-1 text-sm">初級 / 中級 / 上級</div>
+					</div>
 				</div>
 			</div>
 		</section>
 	</main>
 
 	<!-- Site Footer -->
-	<SiteFooter />
+	<SiteFooter lang="ja" />
 </Layout>

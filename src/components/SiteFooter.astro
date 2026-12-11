@@ -14,29 +14,30 @@ const homeUrl = isEn ? '/en/' : '/';
 const yakuUrl = isEn ? '/en/yaku' : '/yaku';
 const calculatorUrl = isEn ? '/en/calculator' : '/calculator';
 const rulesUrl = isEn ? '/en/#rules' : '/#rules';
+const guideUrl = isEn ? '/en/guide' : '/guide';
 ---
 
-<footer class="border-t border-slate-800/80 bg-slate-950 py-12 text-center text-xs text-slate-500">
+<footer class="border-t border-[#1e4635] bg-[#0c231a] py-12 text-center text-xs text-[#8ea89b]">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-slate-800/60 pb-6">
-      <div class="flex items-center gap-2 font-bold text-slate-300 text-sm">
-        <span>🀄 {isEn ? 'Mahjong Web' : '麻雀web'}</span>
-        <span>•</span>
-        <span>{isEn ? 'mahjong-game.com' : '麻雀ゲーム.com'}</span>
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-[#1b3e2f] pb-6">
+      <div class="flex items-center gap-2 font-bold text-[#f2e2be] text-sm font-serif">
+        <span>🀄 {isEn ? 'RiichiMahjong.com' : '麻雀ゲーム.com'}</span>
+        <span class="text-[#4e7461]">•</span>
+        <span class="text-xs text-[#9ebbaa] font-sans font-normal">{isEn ? 'Real Riichi • Zero friction' : '登録不要・無料オンライン麻雀'}</span>
       </div>
 
-      <nav class="flex items-center gap-6 text-xs text-slate-400">
-        <a href={homeUrl} class="hover:text-emerald-400 transition-colors">
+      <nav class="flex items-center gap-6 text-xs text-[#a3c2b1]" aria-label="Footer Navigation">
+        <a href={homeUrl} class="hover:text-[#dfbf7c] transition-colors">
           {isEn ? 'Play Online' : 'オンライン対局'}
         </a>
-        <a href={yakuUrl} class="hover:text-emerald-400 transition-colors">
+        <a href={guideUrl} class="hover:text-[#dfbf7c] transition-colors">
+          {isEn ? 'How to Play' : 'ルール入門'}
+        </a>
+        <a href={yakuUrl} class="hover:text-[#dfbf7c] transition-colors">
           {isEn ? 'Yaku Guide' : '役一覧ガイド'}
         </a>
-        <a href={calculatorUrl} class="hover:text-emerald-400 transition-colors">
-          {isEn ? 'Score Calculator' : '点数計算シミュレーター'}
-        </a>
-        <a href={rulesUrl} class="hover:text-emerald-400 transition-colors">
-          {isEn ? 'Rule Settings' : 'ルール設定'}
+        <a href={calculatorUrl} class="hover:text-[#dfbf7c] transition-colors">
+          {isEn ? 'Score Trainer' : '点数計算特訓'}
         </a>
       </nav>
 
@@ -45,42 +46,42 @@ const rulesUrl = isEn ? '/en/#rules' : '/#rules';
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-left text-xs">
       <div class="space-y-2">
-        <div class="font-bold text-slate-300">
-          {isEn ? 'About Mahjong Web' : '麻雀web について'}
+        <div class="font-bold text-[#f2e2be]">
+          {isEn ? 'About RiichiMahjong' : '麻雀ゲーム.com について'}
         </div>
-        <p class="text-slate-400 leading-relaxed">
+        <p class="text-[#8ea89a] leading-relaxed">
           {isEn
-            ? 'Play authentic Japanese Riichi Mahjong online in your browser for free with no registration required. Powered by modern AI engines and crisp vector SVG tile rendering.'
-            : '登録不要・完全無料で遊べるブラウザ麻雀ゲーム。電脳麻将エンジン（@kobalab/majiang-core）による本格AI対戦と、SVGベクター牌描画を提供します。'}
+            ? 'Play authentic Japanese Riichi Mahjong online in your browser for free with no registration or downloads required. Powered by modern AI engines, peer-to-peer multiplayer rooms, and crisp vector SVG tiles.'
+            : '登録不要・完全無料で遊べるブラウザ麻雀ゲーム。電脳麻将エンジンによる本格AI対戦、URL共有で遊べる友人対戦、SVGベクター牌描画を提供します。'}
         </p>
       </div>
       <div class="space-y-2">
-        <div class="font-bold text-slate-300">
-          {isEn ? 'Learning & Tools' : '学習・ツール'}
+        <div class="font-bold text-[#f2e2be]">
+          {isEn ? 'Learning & Practice' : '学習・トレーニング'}
         </div>
-        <ul class="space-y-1 text-slate-400">
+        <ul class="space-y-1.5 text-[#8ea89a]">
           <li>
-            <a href={yakuUrl} class="hover:text-emerald-400 transition-colors">
-              {isEn ? '• All 38 Yaku Guide (1 Han to Yakuman hands)' : '・麻雀役一覧（1翻〜役満・全手牌サンプル付き）'}
+            <a href={yakuUrl} class="hover:text-[#dfbf7c] transition-colors">
+              {isEn ? '• All 38 Yaku Guide (1 Han to Yakuman hands)' : '・麻雀役一覧（1翻〜役満・手牌サンプル付き）'}
             </a>
           </li>
           <li>
-            <a href={calculatorUrl} class="hover:text-emerald-400 transition-colors">
+            <a href={calculatorUrl} class="hover:text-[#dfbf7c] transition-colors">
               {isEn ? '• Score Calculator (Real-time Fu, Han & Payment)' : '・点数計算シミュレーター（符・翻・点数授受詳細）'}
             </a>
           </li>
           <li>
-            <a href={calculatorUrl} class="hover:text-emerald-400 transition-colors">
-              {isEn ? '• Scoring Practice Drills (Master Fu calculation with quiz)' : '・点数計算練習ドリル（クイズ形式で実戦力アップ）'}
+            <a href={guideUrl} class="hover:text-[#dfbf7c] transition-colors">
+              {isEn ? '• Beginner 7-Step Rules Tutorial' : '・7ステップで覚える初心者ルール入門'}
             </a>
           </li>
         </ul>
       </div>
       <div class="space-y-2">
-        <div class="font-bold text-slate-300">
+        <div class="font-bold text-[#f2e2be]">
           {isEn ? 'Supported Rules' : '対応ルール'}
         </div>
-        <p class="text-slate-400 leading-relaxed">
+        <p class="text-[#8ea89a] leading-relaxed">
           {isEn
             ? 'Standard Japanese Riichi Mahjong rules (25,000 start / 30,000 return, open Tanyao enabled, 3 Red Dora, formal tenpai, Kiriage Mangan allowed).'
             : '日本プロ麻雀連盟 / 天鳳互換ルール（25,000点持ち/30,000点返し、喰いタンあり、赤ドラ3枚、形式テンパイあり、切り上げ満貫あり）。'}
@@ -88,9 +89,8 @@ const rulesUrl = isEn ? '/en/#rules' : '/#rules';
       </div>
     </div>
 
-    <div class="text-slate-600 border-t border-slate-900 pt-6">
-      © 2026 {isEn ? 'mahjong-game.com' : '麻雀ゲーム.com'} All Rights Reserved.
+    <div class="text-[#597868] border-t border-[#173a2b] pt-6 font-mono text-[11px]">
+      © 2026 {isEn ? 'RiichiMahjong.com / Mahjong-Game.com' : '麻雀ゲーム.com'} All Rights Reserved.
     </div>
   </div>
 </footer>
-

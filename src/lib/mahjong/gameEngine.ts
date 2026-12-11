@@ -100,6 +100,10 @@ export function createStandardRules(options: MahjongGameOptions = {}) {
     customConfig['トビ終了あり'] = false;
   }
 
+  if (options.hasKeishikiTenpai === false) {
+    customConfig['ノーテン罰あり'] = false;
+  }
+
   return Majiang.rule(customConfig);
 }
 
@@ -401,10 +405,24 @@ export class HumanPlayer extends Majiang.Player {
   action_gang(gang: any) {
     try {
       this._engine.handleGang(gang);
+      // Check Chankan (Robbing a Kan) when an opponent declares Kakan (not Ankan)
+      if (gang.l !== this._menfeng && !gang.m.match(/^[mpsz]\d{4}$/)) {
+        this._engine.computeChankanActions(gang);
+      } else {
+        this.reply({});
+      }
     } catch (err) {
       console.error('[HumanPlayer] action_gang error:', err);
-    } finally {
       this.reply({});
+    }
+  }
+
+  kaigang(kaigang: any) {
+    super.kaigang(kaigang);
+    try {
+      this._engine.handleKaigang(kaigang);
+    } catch (err) {
+      console.error('[HumanPlayer] kaigang error:', err);
     }
   }
 
@@ -419,9 +437,9 @@ export class HumanPlayer extends Majiang.Player {
   action_hule(hule: any) {
     try {
       this._engine.handleHule(hule);
+      // Hold reply until user clicks Next Round in AgariModal
     } catch (err) {
       console.error('[HumanPlayer] action_hule error:', err);
-    } finally {
       this.reply({});
     }
   }
@@ -429,9 +447,9 @@ export class HumanPlayer extends Majiang.Player {
   action_pingju(pingju: any) {
     try {
       this._engine.handlePingju(pingju);
+      // Hold reply until user clicks Next Round in AgariModal
     } catch (err) {
       console.error('[HumanPlayer] action_pingju error:', err);
-    } finally {
       this.reply({});
     }
   }
@@ -577,21 +595,38 @@ export class MahjongGameEngine {
   // Public Lifecycle & Controls
   // ==========================================================================
 
-  public start(): void {
+  public start(options?: MahjongGameOptions): void {
+    if (options) {
+      this._options = { ...this._options, ...options };
+      this._rule = createStandardRules(this._options);
+      if (options.speedMode) this._speedMode = options.speedMode;
+      if (options.turnDelayMs) this._speedMs = options.turnDelayMs;
+    }
+
     this.stop();
+
+    const diffOverride =
+      this._options.difficulty === 'tutorial'
+        ? 'beginner'
+        : this._options.difficulty === 'strong'
+        ? 'advanced'
+        : undefined;
 
     this._humanPlayer = new HumanPlayer(this);
     this._cpuPlayers = [
       createCpuPlayer(1, {
         delayMs: this._speedMs,
+        difficultyOverride: diffOverride,
         onThinkingChange: (isThinking) => this._setPlayerThinking(1, isThinking),
       }),
       createCpuPlayer(2, {
         delayMs: this._speedMs,
+        difficultyOverride: diffOverride,
         onThinkingChange: (isThinking) => this._setPlayerThinking(2, isThinking),
       }),
       createCpuPlayer(3, {
         delayMs: this._speedMs,
+        difficultyOverride: diffOverride,
         onThinkingChange: (isThinking) => this._setPlayerThinking(3, isThinking),
       }),
     ];
@@ -611,12 +646,13 @@ export class MahjongGameEngine {
       this._rule
     );
 
-    this._game.model.player = [
+    const playerNames = this._options.playerNames || [
       'あなた',
       CPU_PROFILES[1].name,
       CPU_PROFILES[2].name,
       CPU_PROFILES[3].name,
     ];
+    this._game.model.player = playerNames;
 
     this._game._speed = 1;
     this._game._dwell = this._speedMode === 'fast' ? 100 : 350;
@@ -626,6 +662,13 @@ export class MahjongGameEngine {
       gameStatus: 'playing',
       isPaused: false,
       scores: [0, 1, 2, 3].map(() => this._options.initialScore ?? 25000),
+      discards: [[], [], [], []],
+      melds: [[], [], [], []],
+      doraIndicators: [],
+      roundResult: null,
+      finalResult: null,
+      lastDiscard: null,
+      availableActions: this._getEmptyActions(),
     });
 
     this._startWatchdog();
@@ -684,8 +727,13 @@ export class MahjongGameEngine {
         availableActions: this._getEmptyActions(),
       });
       this._lastActivityTime = Date.now();
-      // Majiang-core advances to next hand via last()
-      this._game.last();
+      // Replying to the held action_hule/action_pingju lets Majiang.Game
+      // cleanly process remaining Double Ron winners or advance via last().
+      if (this._humanPlayer?.pendingCallback) {
+        this._humanPlayer.reply({});
+      } else {
+        this._game.last();
+      }
     }
   }
 
@@ -709,9 +757,9 @@ export class MahjongGameEngine {
     this._updateState({ speedMode: this._speedMode });
   }
 
-  private _setPlayerThinking(seatIndex: number, isThinking: boolean): void {
-    const players = this._state.players.map((p, idx) =>
-      idx === seatIndex ? { ...p, isThinking } : p
+  private _setPlayerThinking(playerId: number, isThinking: boolean): void {
+    const players = this._state.players.map((p) =>
+      p.id === playerId ? { ...p, isThinking } : p
     );
     this._updateState({ players });
   }
@@ -911,11 +959,12 @@ export class MahjongGameEngine {
     if (!this._humanPlayer) return;
     const model = this._humanPlayer.model;
 
-    const roundWind = qipai.zhuangfeng === 0 ? '東' : '南';
+    const roundWind = SEAT_NAMES[qipai.zhuangfeng % 4] || '東';
     const roundNumber = qipai.jushu + 1;
+    const maxWindIdx = this._options.gameType === 'tonpuu' ? 0 : 1;
     const isAllLast =
-      (this._options.gameType === 'tonpuu' && roundWind === '東' && roundNumber === 4) ||
-      (roundWind === '南' && roundNumber === 4);
+      (qipai.zhuangfeng === maxWindIdx && roundNumber === 4) ||
+      qipai.zhuangfeng > maxWindIdx;
 
     const displayName = isAllLast
       ? `${roundWind}${roundNumber}局 (オーラス)`
@@ -943,11 +992,11 @@ export class MahjongGameEngine {
     const players: PlayerInfo[] = [0, 1, 2, 3].map((seatIdx) => {
       const pid = model.player_id[seatIdx];
       const isHuman = pid === 0;
-      const cpuProfile = !isHuman ? CPU_PROFILES[seatIdx] : undefined;
+      const cpuProfile = !isHuman ? CPU_PROFILES[pid] : undefined;
       return {
         id: pid,
-        name: isHuman ? 'あなた' : cpuProfile?.name || model.player[pid] || `CPU ${SEAT_NAMES[seatIdx]}`,
-        shortName: isHuman ? 'あなた' : cpuProfile?.shortName || `CPU ${SEAT_NAMES[seatIdx]}`,
+        name: isHuman ? (model.player[0] || 'あなた') : (model.player[pid] || cpuProfile?.name || `CPU ${SEAT_NAMES[seatIdx]}`),
+        shortName: isHuman ? (model.player[0] || 'あなた') : (cpuProfile?.shortName || model.player[pid] || `CPU ${SEAT_NAMES[seatIdx]}`),
         image: isHuman ? '/avatars/you.png' : cpuProfile?.image || '/avatars/you.png',
         seat: SEAT_NAMES[seatIdx],
         seatIndex: seatIdx,
@@ -1002,11 +1051,15 @@ export class MahjongGameEngine {
     const remaining = model.shan?.paishu ?? 70;
     const turnSeat = zimo.l; // Seat 0..3
 
-    // Update player hand counts
-    const players = this._state.players.map((p, idx) => ({
-      ...p,
-      handCount: idx === turnSeat ? 14 : 13,
-    }));
+    // Update player hand counts accurately considering open melds
+    const players = this._state.players.map((p, idx) => {
+      const meldCount = this._state.melds[idx]?.length || 0;
+      const baseCount = Math.max(1, 13 - meldCount * 3);
+      return {
+        ...p,
+        handCount: idx === turnSeat ? baseCount + 1 : baseCount,
+      };
+    });
 
     const myHand = this._computeMyHandInfo();
 
@@ -1047,10 +1100,11 @@ export class MahjongGameEngine {
 
     const players = this._state.players.map((p, idx) => {
       if (idx === seat) {
+        const meldCount = this._state.melds[idx]?.length || 0;
         return {
           ...p,
           isRiichi: p.isRiichi || isRiichi,
-          handCount: 13,
+          handCount: Math.max(1, 13 - meldCount * 3),
         };
       }
       return p;
@@ -1193,7 +1247,11 @@ export class MahjongGameEngine {
     // Determine winning tile
     let winTile: string = '';
     if (loserSeat !== undefined) {
-      winTile = this._state.lastDiscard?.tile || '';
+      if (model.shoupai[winnerSeat]?._zimo) {
+        winTile = toStandardTile(model.shoupai[winnerSeat]._zimo);
+      } else {
+        winTile = this._state.lastDiscard?.tile || '';
+      }
     } else {
       const zimo = model.shoupai[winnerSeat]?._zimo;
       winTile = zimo ? toStandardTile(zimo) : '';
@@ -1255,7 +1313,7 @@ export class MahjongGameEngine {
       };
     });
 
-    const isTobi = newScores.some((s) => s < 0);
+    const isTobi = !!this._rule['トビ終了あり'] && newScores.some((s) => s < 0);
 
     const roundResult: RoundResult = {
       type: 'hule',
@@ -1317,7 +1375,7 @@ export class MahjongGameEngine {
       };
     });
 
-    const isTobi = newScores.some((s) => s < 0);
+    const isTobi = !!this._rule['トビ終了あり'] && newScores.some((s) => s < 0);
 
     const roundResult: RoundResult = {
       type: 'pingju',
@@ -1339,35 +1397,43 @@ export class MahjongGameEngine {
     this._dispatchEvent({ type: 'round_end', result: roundResult });
   }
 
-  public calculateFinalResult(scores?: number[]): FinalGameResult {
-    const rawScores = scores || this._state.scores;
-    const seatScores = rawScores.map((score, seat) => ({
-      seat,
-      score,
-      name:
-        seat === 0
-          ? 'あなた'
-          : this._state.players[seat]?.name || CPU_PROFILES[seat]?.name || `CPU ${SEAT_NAMES[seat]}`,
-      isHuman: seat === 0,
-      avatar: seat === 0 ? this._state.players[0]?.avatar : CPU_PROFILES[seat]?.avatar,
-    }));
+  public calculateFinalResult(scoresBySeat?: number[]): FinalGameResult {
+    const rawScores = scoresBySeat || this._state.scores;
+    const seatScores = rawScores.map((score, seat) => {
+      const playerInfo = this._state.players[seat];
+      const pid = playerInfo?.id ?? seat;
+      const isHuman = playerInfo?.isHuman ?? pid === 0;
+      const profile = !isHuman ? CPU_PROFILES[pid] : undefined;
+      return {
+        seat,
+        pid,
+        score,
+        name:
+          playerInfo?.name ||
+          (isHuman ? 'あなた' : profile?.name || `CPU ${SEAT_NAMES[seat]}`),
+        isHuman,
+        avatar: playerInfo?.avatar || profile?.avatar,
+      };
+    });
 
-    // Sort by score descending. Tie-break: starting seat order 0 > 1 > 2 > 3 (起家優先)
+    // Sort by score descending. Tie-break: starting player ID order (起家優先)
     seatScores.sort((a, b) => {
       if (b.score !== a.score) {
         return b.score - a.score;
       }
-      return a.seat - b.seat;
+      return a.pid - b.pid;
     });
 
-    // Uma: 1位: +15, 2位: +5, 3位: -5, 4位: -15
-    const UMA_POINTS = [15, 5, -5, -15];
-    // Oka: 1位 gets +20, others get 0
-    const OKA_POINTS = [20, 0, 0, 0];
+    // Align with STANDARD_RULE_CONFIG['順位点']: ['20.0', '10.0', '-10.0', '-20.0'] + Oka
+    const initialScore = this._options.initialScore ?? 25000;
+    const returnScore = this._options.returnScore ?? 30000;
+    const totalOka = ((returnScore - initialScore) * 4) / 1000;
+    const UMA_POINTS = [20, 10, -10, -20];
+    const OKA_POINTS = [totalOka, 0, 0, 0];
 
     const rankings: FinalPlayerRanking[] = seatScores.map((p, rankIndex) => {
       const rank = rankIndex + 1;
-      const rawPoint = (p.score - 30000) / 1000;
+      const rawPoint = (p.score - returnScore) / 1000;
       const uma = UMA_POINTS[rankIndex];
       const oka = OKA_POINTS[rankIndex];
       const totalPoint = parseFloat((rawPoint + uma + oka).toFixed(1));
@@ -1393,8 +1459,14 @@ export class MahjongGameEngine {
   }
 
   public handleJieju(paipu: any): void {
-    const finalScores = paipu.defen || this._state.scores;
-    const finalResult = this.calculateFinalResult(finalScores);
+    const model = this._humanPlayer?.model;
+    // paipu.defen is indexed by player_id (0..3), whereas _state.scores is indexed by current seat (0..3)
+    const defenByPid: number[] | undefined = paipu?.defen;
+    const seatScores = defenByPid && model?.player_id
+      ? [0, 1, 2, 3].map((seat) => defenByPid[model.player_id[seat]] ?? this._state.scores[seat])
+      : [...this._state.scores];
+
+    const finalResult = this.calculateFinalResult(seatScores);
 
     soundManager.playGameOver();
 
@@ -1403,7 +1475,7 @@ export class MahjongGameEngine {
       : null;
 
     this._updateState({
-      scores: finalScores,
+      scores: seatScores,
       finalResult,
       roundResult,
       gameStatus: 'game_over',
@@ -1412,7 +1484,7 @@ export class MahjongGameEngine {
 
     this._dispatchEvent({
       type: 'game_over',
-      finalScores,
+      finalScores: seatScores,
       ranks: finalResult.rankings.map((r) => r.rank),
     });
   }
@@ -1485,6 +1557,38 @@ export class MahjongGameEngine {
     };
 
     this._updateState({ availableActions });
+  }
+
+  public computeChankanActions(gang: any): void {
+    if (!this._humanPlayer) return;
+    try {
+      const shoupai = this._humanPlayer.shoupai;
+      const humanSeat = this._humanPlayer._menfeng;
+      const d = ['_', '+', '=', '-'][(4 + gang.l - humanSeat) % 4];
+      const rongpai = gang.m[0] + gang.m.slice(-1) + d;
+      const canRon = this._humanPlayer.allow_hule(shoupai, rongpai, true);
+
+      if (canRon) {
+        const availableActions: AvailableActions = {
+          canDiscard: false,
+          discardableTiles: [],
+          riichi: { allowed: false, discardTiles: [] },
+          tsumo: false,
+          ron: true,
+          chi: [],
+          peng: [],
+          gang: [],
+          pass: true,
+          kyuushuu: false,
+        };
+        this._updateState({ availableActions });
+      } else {
+        this._humanPlayer.reply({});
+      }
+    } catch (err) {
+      console.error('[MahjongGameEngine] computeChankanActions error, auto-proceeding:', err);
+      this._humanPlayer.reply({});
+    }
   }
 
   public computeCallActions(dapai: any): void {

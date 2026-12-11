@@ -72,6 +72,7 @@ export const CPU_PROFILES: Record<number, CpuProfile> = {
 
 export interface CpuPlayerOptions {
   delayMs?: number;
+  difficultyOverride?: CpuDifficulty;
   onThinkingChange?: (isThinking: boolean) => void;
   onAction?: (actionType: string, detail?: any) => void;
 }
@@ -173,10 +174,14 @@ export class CpuPlayer extends MajiangAI {
     if (this._activeTimeout || this._failsafeTimeout) {
       this._clearTimers();
       this._notifyThinking(false);
+      this._pendingCallback = null;
+      this._pendingReply = null;
       const cb = this._callback;
       this._callback = undefined;
       if (cb) {
-        const fallbackDapai = this.safeSelectDapai();
+        // Only select a discard if this CPU actually has a drawn tile / is discarding
+        const needsDiscard = Boolean(this.shoupai?._zimo);
+        const fallbackDapai = needsDiscard ? this.safeSelectDapai() : '';
         try {
           cb(fallbackDapai ? { dapai: fallbackDapai } : {});
         } catch (err) {
@@ -260,6 +265,8 @@ export class CpuPlayer extends MajiangAI {
     const actualDelay = Math.min(1500, Math.max(120, Math.round(this._delayMs + jitter)));
 
     const executeReply = () => {
+      this._pendingCallback = null;
+      this._pendingReply = null;
       this._clearTimers();
       this._notifyThinking(false);
       if (this._onAction && reply.dapai) {
@@ -270,9 +277,10 @@ export class CpuPlayer extends MajiangAI {
       this._safeCallback(reply);
     };
 
+    this._pendingCallback = this._callback || null;
+    this._pendingReply = reply;
+
     if (this._isPaused) {
-      this._pendingCallback = this._callback || null;
-      this._pendingReply = reply;
       return;
     }
 
@@ -305,29 +313,31 @@ export class CpuPlayer extends MajiangAI {
     try {
       let m: string | undefined;
 
-      if (this.select_hule(dapai)) {
-        // Ron call: brief dramatic pause (300ms)
+      const scheduleCallReply = (callReply: any) => {
         this._notifyThinking(true);
         const delay = Math.min(350, Math.round(this._delayMs * 0.4));
+        const executeReply = () => {
+          this._pendingCallback = null;
+          this._pendingReply = null;
+          this._safeCallback(callReply);
+        };
+        this._pendingCallback = this._callback || null;
+        this._pendingReply = callReply;
+        if (this._isPaused) {
+          return;
+        }
         this._clearTimers();
-        this._activeTimeout = setTimeout(() => {
-          this._safeCallback({ hule: '-' });
-        }, delay);
-        this._failsafeTimeout = setTimeout(() => {
-          this._safeCallback({ hule: '-' });
-        }, 1500);
+        this._activeTimeout = setTimeout(executeReply, delay);
+        this._failsafeTimeout = setTimeout(executeReply, 1500);
+      };
+
+      if (this.select_hule(dapai)) {
+        // Ron call: brief dramatic pause (300ms)
+        scheduleCallReply({ hule: '-' });
         return;
       } else if ((m = this.select_fulou(dapai))) {
         // Pon / Chi call: slight reaction pause (300ms)
-        this._notifyThinking(true);
-        const delay = Math.min(350, Math.round(this._delayMs * 0.4));
-        this._clearTimers();
-        this._activeTimeout = setTimeout(() => {
-          this._safeCallback({ fulou: m });
-        }, delay);
-        this._failsafeTimeout = setTimeout(() => {
-          this._safeCallback({ fulou: m });
-        }, 1500);
+        scheduleCallReply({ fulou: m });
         return;
       } else if (this.select_daopai()) {
         this._safeCallback({ daopai: '-' });
@@ -367,14 +377,17 @@ export class CpuPlayer extends MajiangAI {
     const actualDelay = Math.min(1500, Math.max(120, Math.round(this._delayMs * 0.8 + jitter)));
 
     const executeReply = () => {
+      this._pendingCallback = null;
+      this._pendingReply = null;
       this._clearTimers();
       this._notifyThinking(false);
       this._safeCallback({ dapai });
     };
 
+    this._pendingCallback = this._callback || null;
+    this._pendingReply = { dapai };
+
     if (this._isPaused) {
-      this._pendingCallback = this._callback || null;
-      this._pendingReply = { dapai };
       return;
     }
 
@@ -518,32 +531,54 @@ export class CpuPlayer extends MajiangAI {
         return safest;
       }
     } else {
-      // Kenji IS in Tenpai (n_xiangting === 0): evaluate 押し引き (Push or Fold)
-      // Check hand value / expected points:
+      // Advanced bot IS in Tenpai (n_xiangting === 0): evaluate 押し引き (Push or Fold)
+      const defaultDapai = super.select_dapai(info);
+      const cleanDapai = defaultDapai.replace(/\*$/, '');
+
+      // Evaluate post-discard 13-tile hand (tingpai() returns null on 14-tile hands)
+      let afterShoupai = this.shoupai;
+      try {
+        afterShoupai = this.shoupai.clone().dapai(cleanDapai);
+      } catch {}
+
       let ev = 0;
       if (this.eval_shoupai && paishu) {
-        ev = this.eval_shoupai(this.shoupai, paishu);
+        ev = this.eval_shoupai(afterShoupai, paishu);
       }
 
-      const tingpai = Majiang.Util.tingpai(this.shoupai) || [];
+      const tingpai =
+        Majiang.Util.xiangting(afterShoupai) === 0
+          ? Majiang.Util.tingpai(afterShoupai) || []
+          : [];
       const isGoodWait = tingpai.length >= 2;
 
       // If hand is high value (ev >= 500) and good wait -> PUSH (全押し)!
       if (ev >= 500 && isGoodWait) {
-        return super.select_dapai(info);
+        return defaultDapai;
       }
 
       // If low value or bad wait and candidate discard is dangerous (risk >= 5.0) -> FOLD!
-      const defaultDapai = super.select_dapai(info);
-      const cleanDapai = defaultDapai.replace(/\*$/, '');
       const dapaiRisk = weixian ? weixian(cleanDapai) : 0;
 
       if (dapaiRisk >= 5.0) {
-        // High danger: Kenji chooses safety over bad tenpai
+        // High danger: choose safety over bad tenpai
         const allGenbutsu = candidates.filter(isGenbutsuForAll);
         if (allGenbutsu.length > 0) return allGenbutsu[0];
         const anyGenbutsu = candidates.filter(isGenbutsuForAny);
         if (anyGenbutsu.length > 0) return anyGenbutsu[0];
+
+        if (weixian && candidates.length > 0) {
+          let safest = candidates[0];
+          let minRisk = Infinity;
+          for (const p of candidates) {
+            const risk = weixian(p);
+            if (risk < minRisk) {
+              minRisk = risk;
+              safest = p;
+            }
+          }
+          return safest;
+        }
       }
 
       return defaultDapai;
@@ -558,7 +593,10 @@ export class CpuPlayer extends MajiangAI {
 // ============================================================================
 
 export function createCpuPlayer(seatIndex: number, options: CpuPlayerOptions = {}): CpuPlayer {
-  const profile = CPU_PROFILES[seatIndex] || CPU_PROFILES[1];
+  const baseProfile = CPU_PROFILES[seatIndex] || CPU_PROFILES[1];
+  const profile: CpuProfile = options.difficultyOverride
+    ? { ...baseProfile, difficulty: options.difficultyOverride }
+    : baseProfile;
   return new CpuPlayer(seatIndex, profile, options);
 }
 

@@ -142,10 +142,13 @@ export const YAKU_TRANSLATIONS: Record<string, string> = {
   '平和': 'Pinfu (All Sequences)',
   '一盃口': 'Pure Double Sequence (Iipeikou)',
   '役牌 白': 'White Dragon (Haku)',
+  '翻牌 白': 'White Dragon (Haku)',
   '白': 'White Dragon (Haku)',
   '役牌 發': 'Green Dragon (Hatsu)',
+  '翻牌 發': 'Green Dragon (Hatsu)',
   '發': 'Green Dragon (Hatsu)',
   '役牌 中': 'Red Dragon (Chun)',
+  '翻牌 中': 'Red Dragon (Chun)',
   '中': 'Red Dragon (Chun)',
   '役牌:自風牌': 'Seat Wind',
   '自風 東': 'Seat Wind: East',
@@ -191,6 +194,7 @@ export const YAKU_TRANSLATIONS: Record<string, string> = {
 
   // Yakuman
   '国士無双': 'Thirteen Orphans (Kokushi Musou)',
+  '国士無双十三面': 'Thirteen Orphans 13-Wait (Double Yakuman)',
   '国士無双十三面待ち': 'Thirteen Orphans 13-Wait (Double Yakuman)',
   '四暗刻': 'Four Concealed Triplets (Suuankou)',
   '四暗刻単騎': 'Four Concealed Triplets Single Wait (Double Yakuman)',

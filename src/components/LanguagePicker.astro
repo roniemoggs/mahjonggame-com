@@ -16,9 +16,9 @@ const route = getRouteFromUrl(Astro.url) || '';
 
 <div class={`inline-flex items-center gap-1.5 ${className}`}>
   {variant === 'full' ? (
-    <div class="flex items-center gap-1.5 p-1 rounded-xl bg-slate-900/90 border border-slate-800 text-xs shadow-inner">
-      <div class="px-2 py-1 text-slate-400 flex items-center gap-1.5">
-        <Globe className="w-3.5 h-3.5 text-emerald-400" />
+    <div class="flex items-center gap-1.5 p-1 rounded-xl bg-[#143629] border border-[#26533f] text-xs shadow-inner">
+      <div class="px-2 py-1 text-[#8ea89a] flex items-center gap-1.5">
+        <Globe className="w-3.5 h-3.5 text-[#dfbf7c]" />
         <span class="font-medium">Language</span>
       </div>
       <div class="flex items-center gap-1">
@@ -31,10 +31,10 @@ const route = getRouteFromUrl(Astro.url) || '';
           return (
             <a
               href={targetPath}
-              class={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              class={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
                 isActive
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                  ? 'bg-[#dfbf7c] text-[#17140b] shadow-sm'
+                  : 'text-[#8ea89a] hover:text-[#f0f5f1] hover:bg-[#1c4837]'
               }`}
               aria-current={isActive ? 'page' : undefined}
               title={`Switch to ${label}`}
@@ -47,8 +47,8 @@ const route = getRouteFromUrl(Astro.url) || '';
       </div>
     </div>
   ) : (
-    <div class="relative inline-flex items-center rounded-xl bg-slate-900/80 border border-slate-800 p-1 text-xs">
-      <Globe className="w-3.5 h-3.5 text-emerald-400 ml-1.5 mr-1" />
+    <div class="relative inline-flex items-center rounded-full bg-[#1b4333] border border-[#2b5e49] p-0.5 text-xs">
+      <Globe className="w-3.5 h-3.5 text-[#dfbf7c] ml-2 mr-1" />
       <div class="flex items-center">
         {Object.entries(languages).map(([langKey, label]) => {
           const lang = langKey as keyof typeof ui;
@@ -59,10 +59,10 @@ const route = getRouteFromUrl(Astro.url) || '';
           return (
             <a
               href={targetPath}
-              class={`px-2 py-1 rounded-lg text-[11px] font-bold tracking-wide uppercase transition-all ${
+              class={`px-2 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase transition-all ${
                 isActive
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/80'
+                  ? 'bg-[#dfbf7c] text-[#17140b] shadow-sm'
+                  : 'text-[#8ea89a] hover:text-[#f0f5f1] hover:bg-[#235641]'
               }`}
               aria-current={isActive ? 'page' : undefined}
               title={`Switch to ${label}`}

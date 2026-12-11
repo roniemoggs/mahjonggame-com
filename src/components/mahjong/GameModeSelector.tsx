@@ -24,7 +24,7 @@ export const GameModeSelector: React.FC<GameModeSelectorProps> = ({
   const isEn = lang === 'en';
   const [difficulty, setDifficulty] = useState<DifficultyMode>('normal');
   const [gameLength, setGameLength] = useState<GameLengthMode>('tonpuu');
-  const [selectedCharId, setSelectedCharId] = useState<string>('akari');
+  const [selectedCharId, setSelectedCharId] = useState<string>('ren');
   const [openInNewTab, setOpenInNewTab] = useState<boolean>(false);
 
   const selectedChar = CHARACTERS.find((c) => c.id === selectedCharId) || CHARACTERS[0];
@@ -163,7 +163,7 @@ export const GameModeSelector: React.FC<GameModeSelectorProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2.5 max-h-56 overflow-y-auto pr-1 py-1 scrollbar-thin scrollbar-thumb-white/10">
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5 max-h-56 overflow-y-auto pr-1 py-1 scrollbar-thin scrollbar-thumb-white/10">
             {CHARACTERS.map((char) => {
               const active = selectedCharId === char.id;
               return (

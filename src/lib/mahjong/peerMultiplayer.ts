@@ -15,8 +15,6 @@ import { CpuPlayer, createCpuPlayer, CPU_PROFILES } from './cpuPlayer';
 import {
   createStandardRules,
   extractHandTiles,
-  parseTile,
-  sortTiles,
   toMajiangTile,
   toStandardTile,
   parseMeld,
@@ -28,9 +26,7 @@ import type {
   FinalGameResult,
   FinalPlayerRanking,
   GangOption,
-  HandInfo,
   MahjongEvent,
-  MahjongGameOptions,
   MahjongGameState,
   Meld,
   MultiplayerPlayer,
@@ -45,6 +41,395 @@ import type {
 } from './types';
 
 const SEAT_NAMES: SeatName[] = ['東', '南', '西', '北'];
+
+function getEmptyActions(): AvailableActions {
+  return {
+    canDiscard: false,
+    discardableTiles: [],
+    riichi: { allowed: false, discardTiles: [] },
+    tsumo: false,
+    ron: false,
+    chi: [],
+    peng: [],
+    gang: [],
+    pass: false,
+    kyuushuu: false,
+  };
+}
+
+/**
+ * Computes legal turn actions (Discard, Riichi, Tsumo, Ankan/Kakan, Kyuushuu)
+ * using Majiang.Player's authoritative rule helpers.
+ */
+function computePlayerTurnActions(player: any): AvailableActions {
+  if (!player) return getEmptyActions();
+  const shoupai = player.shoupai;
+  if (!shoupai) return getEmptyActions();
+
+  const legalDapai: string[] = player.get_dapai(shoupai) || [];
+  const discardableTiles = legalDapai.map(toStandardTile);
+
+  let canTsumo = false;
+  try {
+    canTsumo = !!player.allow_hule(shoupai, null, null);
+  } catch {}
+
+  let riichiAllowed = false;
+  let riichiDiscards: string[] = [];
+  try {
+    const rawLizhi = player.allow_lizhi(shoupai);
+    if (Array.isArray(rawLizhi) && rawLizhi.length > 0) {
+      riichiAllowed = true;
+      riichiDiscards = rawLizhi.map(toStandardTile);
+    }
+  } catch {}
+
+  const gangOptions: GangOption[] = [];
+  try {
+    const rawGang: string[] = player.get_gang_mianzi(shoupai) || [];
+    for (const m of rawGang) {
+      const pm = parseMeld(m);
+      gangOptions.push({
+        meld: m,
+        tiles: pm.tiles,
+        type: pm.type as 'ankan' | 'kakan',
+      });
+    }
+  } catch {}
+
+  let canKyuushuu = false;
+  try {
+    canKyuushuu = !!player.allow_pingju(shoupai);
+  } catch {}
+
+  return {
+    canDiscard: true,
+    discardableTiles,
+    riichi: { allowed: riichiAllowed, discardTiles: riichiDiscards },
+    tsumo: canTsumo,
+    ron: false,
+    chi: [],
+    peng: [],
+    gang: gangOptions,
+    pass: false,
+    kyuushuu: canKyuushuu,
+  };
+}
+
+/**
+ * Computes legal call actions (Ron, Chi, Pon, Daiminkan) on an opponent's discard.
+ */
+function computePlayerCallActions(player: any, dapai: any): AvailableActions {
+  if (!player) return getEmptyActions();
+  const shoupai = player.shoupai;
+  if (!shoupai) return getEmptyActions();
+
+  const cleanTile = (dapai.p || '').replace(/[_*]/g, '');
+  const discardSeat = dapai.l;
+  const myMenfeng = player._menfeng ?? 0;
+  const directionChar = ['_', '+', '=', '-'][(4 + discardSeat - myMenfeng) % 4];
+
+  let canRon = false;
+  try {
+    canRon = !!player.allow_hule(shoupai, cleanTile + directionChar);
+  } catch {}
+
+  const chiOptions: ChiOption[] = [];
+  if ((discardSeat + 1) % 4 === myMenfeng) {
+    try {
+      const rawChi: string[] = player.get_chi_mianzi(shoupai, cleanTile + '-') || [];
+      for (const m of rawChi) {
+        chiOptions.push({ meld: m, tiles: parseMeld(m).tiles });
+      }
+    } catch {}
+  }
+
+  const pengOptions: PengOption[] = [];
+  try {
+    const rawPeng: string[] = player.get_peng_mianzi(shoupai, cleanTile + directionChar) || [];
+    for (const m of rawPeng) {
+      pengOptions.push({ meld: m, tiles: parseMeld(m).tiles });
+    }
+  } catch {}
+
+  const gangOptions: GangOption[] = [];
+  try {
+    const rawGang: string[] = player.get_gang_mianzi(shoupai, cleanTile + directionChar) || [];
+    for (const m of rawGang) {
+      gangOptions.push({ meld: m, tiles: parseMeld(m).tiles, type: 'minkan' });
+    }
+  } catch {}
+
+  const hasAnyCall =
+    canRon || chiOptions.length > 0 || pengOptions.length > 0 || gangOptions.length > 0;
+
+  if (!hasAnyCall) return getEmptyActions();
+
+  return {
+    canDiscard: false,
+    discardableTiles: [],
+    riichi: { allowed: false, discardTiles: [] },
+    tsumo: false,
+    ron: canRon,
+    chi: chiOptions,
+    peng: pengOptions,
+    gang: gangOptions,
+    pass: true,
+    kyuushuu: false,
+  };
+}
+
+/**
+ * Computes Chankan (Robbing a Kan) opportunity on an opponent's Kakan.
+ */
+function computePlayerChankanActions(player: any, gang: any): AvailableActions {
+  if (!player || !gang?.m || gang.m.match(/^[mpsz]\d{4}$/)) return getEmptyActions();
+  const shoupai = player.shoupai;
+  if (!shoupai) return getEmptyActions();
+
+  const myMenfeng = player._menfeng ?? 0;
+  const d = ['_', '+', '=', '-'][(4 + gang.l - myMenfeng) % 4];
+  const rongpai = gang.m[0] + gang.m.slice(-1) + d;
+
+  let canRon = false;
+  try {
+    canRon = !!player.allow_hule(shoupai, rongpai, true);
+  } catch {}
+
+  if (!canRon) return getEmptyActions();
+
+  return {
+    canDiscard: false,
+    discardableTiles: [],
+    riichi: { allowed: false, discardTiles: [] },
+    tsumo: false,
+    ron: true,
+    chi: [],
+    peng: [],
+    gang: [],
+    pass: true,
+    kyuushuu: false,
+  };
+}
+
+/**
+ * Computes discard-only actions after calling Chi or Pon.
+ */
+function computePlayerDiscardOnlyActions(player: any): AvailableActions {
+  if (!player) return getEmptyActions();
+  const shoupai = player.shoupai;
+  if (!shoupai) return getEmptyActions();
+
+  let legalDapai: string[] = [];
+  try {
+    legalDapai = player.get_dapai(shoupai) || [];
+  } catch {}
+  let stdDapai = legalDapai.map(toStandardTile);
+  if (stdDapai.length === 0) {
+    stdDapai = extractHandTiles(shoupai).concealedTiles;
+  }
+
+  return {
+    canDiscard: true,
+    discardableTiles: stdDapai,
+    riichi: { allowed: false, discardTiles: [] },
+    tsumo: false,
+    ron: false,
+    chi: [],
+    peng: [],
+    gang: [],
+    pass: false,
+    kyuushuu: false,
+  };
+}
+
+/**
+ * Builds seat-ordered PlayerInfo[] for a given player_id[] mapping.
+ */
+function buildSeatPlayersInfo(
+  playerIds: number[],
+  mpPlayers: MultiplayerPlayer[],
+  scoresBySeat: number[]
+): PlayerInfo[] {
+  return [0, 1, 2, 3].map((seatIdx) => {
+    const pid = playerIds[seatIdx] ?? seatIdx;
+    const mp = mpPlayers.find((p) => p.seatIndex === pid);
+    const cpuProfile = !mp?.isHuman ? CPU_PROFILES[pid] : undefined;
+    return {
+      id: pid,
+      name: mp?.playerName || cpuProfile?.name || `Seat ${SEAT_NAMES[seatIdx]}`,
+      shortName: mp?.playerName || cpuProfile?.shortName || `Seat ${SEAT_NAMES[seatIdx]}`,
+      seat: SEAT_NAMES[seatIdx],
+      seatIndex: seatIdx,
+      score: scoresBySeat[seatIdx] ?? 25000,
+      isHuman: mp?.isHuman ?? pid === 0,
+      isDealer: seatIdx === 0,
+      isRiichi: false,
+      menzen: true,
+      melds: [],
+      discards: [],
+      handCount: 13,
+      difficulty: mp?.difficulty || cpuProfile?.difficulty,
+      levelLabel: mp?.levelLabel || cpuProfile?.levelLabel,
+      title: mp?.title || cpuProfile?.title,
+      avatar: mp?.avatar ||
+        cpuProfile?.avatar || {
+          emoji: mp?.isHuman ? '👤' : '🤖',
+          bgGradient: 'from-emerald-600 via-teal-700 to-slate-900',
+          ringColor: 'ring-emerald-400',
+          badgeBg: 'bg-emerald-500/20 text-emerald-300',
+          textColor: 'text-emerald-300',
+        },
+    };
+  });
+}
+
+function buildFinalGameResult(
+  defenByPid: number[],
+  playerIds: number[],
+  mpPlayers: MultiplayerPlayer[],
+  gameType: 'tonpuu' | 'hanchan'
+): FinalGameResult {
+  const entries = [0, 1, 2, 3].map((pid) => {
+    const seatIdx = playerIds.indexOf(pid);
+    const seat = seatIdx >= 0 ? seatIdx : pid;
+    const mp = mpPlayers.find((p) => p.seatIndex === pid);
+    const cpuProfile = !mp?.isHuman ? CPU_PROFILES[pid] : undefined;
+    return {
+      pid,
+      seat,
+      score: defenByPid[pid] ?? 25000,
+      name: mp?.playerName || cpuProfile?.name || `Seat ${SEAT_NAMES[seat]}`,
+      isHuman: mp?.isHuman ?? pid === 0,
+      avatar: mp?.avatar || cpuProfile?.avatar,
+    };
+  });
+
+  entries.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.pid - b.pid;
+  });
+
+  const UMA_POINTS = [20, 10, -10, -20];
+  const OKA_POINTS = [20, 0, 0, 0];
+
+  const rankings: FinalPlayerRanking[] = entries.map((p, rankIndex) => {
+    const rawPoint = (p.score - 30000) / 1000;
+    const uma = UMA_POINTS[rankIndex];
+    const oka = OKA_POINTS[rankIndex];
+    const totalPoint = parseFloat((rawPoint + uma + oka).toFixed(1));
+    return {
+      rank: rankIndex + 1,
+      seat: p.seat,
+      name: p.name,
+      score: p.score,
+      rawPoint: parseFloat(rawPoint.toFixed(1)),
+      uma,
+      oka,
+      totalPoint,
+      isHuman: p.isHuman,
+      avatar: p.avatar,
+    };
+  });
+
+  return { rankings, gameType };
+}
+
+function buildHuleRoundResult(
+  hule: any,
+  currentScores: number[],
+  doraIndicators: string[],
+  players: PlayerInfo[],
+  lastDiscardTile: string | undefined,
+  shoupaiModel: any[] | undefined,
+  revealedHandsInput?: RoundResult['revealedHands'],
+  isTobi: boolean = false
+): RoundResult {
+  const winnerSeat: number = hule.l ?? 0;
+  const loserSeat: number | undefined =
+    hule.baojia !== null && hule.baojia !== undefined ? hule.baojia : undefined;
+
+  const winnerName = players[winnerSeat]?.name || `席 ${SEAT_NAMES[winnerSeat]}`;
+  const loserName = loserSeat !== undefined ? players[loserSeat]?.name : undefined;
+
+  const yaku: YakuResult[] = Array.isArray(hule.hupai)
+    ? hule.hupai.map((h: any) => ({ name: h.name, han: h.fanshu }))
+    : [];
+
+  const deltaScores: number[] = hule.fenpei || [0, 0, 0, 0];
+
+  let winnerConcealed: string[] = [];
+  let winnerMelds: Meld[] = [];
+  let winTile = '';
+  if (loserSeat !== undefined) {
+    winTile = lastDiscardTile || '';
+  }
+
+  if (hule.shoupai) {
+    try {
+      const winnerShoupai = Majiang.Shoupai.fromString(hule.shoupai);
+      const extracted = extractHandTiles(winnerShoupai);
+      winnerConcealed = extracted.concealedTiles;
+      winnerMelds = extracted.melds;
+      if (!winTile && extracted.tsumoTile) {
+        winTile = extracted.tsumoTile;
+      }
+    } catch {}
+  } else if (shoupaiModel?.[winnerSeat]) {
+    try {
+      const extracted = extractHandTiles(shoupaiModel[winnerSeat]);
+      winnerConcealed = extracted.concealedTiles;
+      winnerMelds = extracted.melds;
+      if (!winTile && extracted.tsumoTile) {
+        winTile = extracted.tsumoTile;
+      }
+    } catch {}
+  }
+
+  const winnerIsRiichi =
+    !!players[winnerSeat]?.isRiichi || yaku.some((y) => y.name.includes('立直'));
+
+  const uraDoraIndicators =
+    Array.isArray(hule.fubaopai) && winnerIsRiichi
+      ? hule.fubaopai.map(toStandardTile)
+      : undefined;
+
+  const winningHand: WinningHandInfo = {
+    seat: winnerSeat,
+    playerName: winnerName,
+    isDealer: winnerSeat === 0,
+    isRiichi: winnerIsRiichi,
+    concealedTiles: winnerConcealed,
+    winTile: winTile || winnerConcealed[winnerConcealed.length - 1] || '1m',
+    winType: loserSeat !== undefined ? 'ron' : 'tsumo',
+    melds: winnerMelds,
+    doraIndicators: [...doraIndicators],
+    uraDoraIndicators,
+  };
+
+  return {
+    type: 'hule',
+    name: loserSeat !== undefined ? 'ロン和了' : 'ツモ和了',
+    winnerSeat,
+    winnerName,
+    loserSeat,
+    loserName,
+    han: hule.fanshu,
+    fu: hule.fu,
+    damanguan: hule.damanguan,
+    points: hule.defen,
+    yaku,
+    deltaScores,
+    initialScores: [...currentScores],
+    doraIndicators: [...doraIndicators],
+    uraDoraIndicators,
+    winTile: winningHand.winTile,
+    winType: winningHand.winType,
+    winningHand,
+    revealedHands: revealedHandsInput,
+    isGameOver: isTobi,
+  };
+}
 
 // Client-safe PeerJS dynamic import
 async function getPeerClass() {
@@ -88,6 +473,7 @@ export interface PeerNetworkMessage {
 export interface PeerMultiplayerSession {
   readonly isHost: boolean;
   readonly mySeatIndex: number;
+  readonly myMenfeng: number;
   readonly myRole: MultiplayerRole;
   readonly roomCode: string;
   readonly players: MultiplayerPlayer[];
@@ -120,10 +506,12 @@ export interface PeerMultiplayerSession {
  * Implements Majiang.Player interface and sanitizes all secret information.
  */
 class RemoteGuestPlayerProxy extends Majiang.Player {
-  private _seatIndex: number;
+  private _seatIndex: number; // Fixed player_id (1..3)
   private _conn: DataConnection;
   private _host: MahjongHostAuthority;
+  private _fallbackCpu: CpuPlayer;
   private _pendingCallback?: (reply?: any) => void;
+  private _lastMsg: any = null;
   private _actionTimeout?: ReturnType<typeof setTimeout>;
 
   constructor(seatIndex: number, conn: DataConnection, host: MahjongHostAuthority) {
@@ -131,12 +519,15 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
     this._seatIndex = seatIndex;
     this._conn = conn;
     this._host = host;
+    this._fallbackCpu = createCpuPlayer(seatIndex, { delayMs: 600 });
 
     this._conn.on('data', (raw: unknown) => {
       try {
         const msg = raw as PeerNetworkMessage;
         if (msg.type === 'player_action_reply') {
           this.handlePlayerActionReply(msg.data);
+        } else if (msg.type === 'ping') {
+          this.send({ type: 'pong', timestamp: Date.now() });
         }
       } catch (err) {
         console.error(`[RemoteGuest ${this._seatIndex}] Error handling incoming data:`, err);
@@ -148,12 +539,37 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
     return this._conn;
   }
 
+  public get fallbackCpu() {
+    return this._fallbackCpu;
+  }
+
+  public takeOverWithFallbackCpu(): boolean {
+    this.clearSafetyTimer();
+    const cb = this._pendingCallback;
+    const msg = this._lastMsg;
+    this._pendingCallback = undefined;
+    if (cb && msg) {
+      this._fallbackCpu.action(msg, cb);
+      return true;
+    }
+    if (cb) {
+      cb({});
+      return true;
+    }
+    return false;
+  }
+
   public setConnection(newConn: DataConnection) {
     this._conn = newConn;
   }
 
   action(msg: any, callback?: (reply?: any) => void) {
     this._pendingCallback = callback;
+    this._lastMsg = msg;
+    // Keep shadow CPU synchronized without giving it a callback
+    try {
+      this._fallbackCpu.action(msg);
+    } catch {}
     super.action(msg, callback);
   }
 
@@ -163,15 +579,10 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
 
   action_qipai(qipai: any) {
     // ANTI-CHEAT SANITIZATION:
-    // Only send the guest's OWN 13 concealed tiles in shoupai!
-    // Mask out other players' concealed hands completely.
-    const sanitizedShoupai = (qipai.shoupai || []).map((sp: string, idx: number) => {
-      if (idx === this._seatIndex) {
-        return sp; // Guest's own private hand
-      }
-      // Concealed hands of opponents are completely masked
-      return '?????????????';
-    });
+    // Only send the guest's OWN 13 concealed tiles using their current round wind (_menfeng)!
+    const myMenfeng = (this as any)._menfeng ?? this._seatIndex;
+    const playerIds: number[] = (this as any)._model?.player_id || [0, 1, 2, 3];
+    const myHandStr = qipai.shoupai?.[myMenfeng] || '';
 
     const sanitizedMsg: PeerNetworkMessage = {
       type: 'table_sync',
@@ -183,7 +594,9 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
         lizhibang: qipai.lizhibang,
         defen: qipai.defen,
         baopai: qipai.baopai, // Public dora indicator
-        shoupai: sanitizedShoupai[this._seatIndex],
+        shoupai: myHandStr,
+        myMenfeng,
+        playerIds,
         allShoupaiCounts: [13, 13, 13, 13],
       },
     };
@@ -195,8 +608,9 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
   action_zimo(zimo: any, gangzimo?: boolean) {
     // ANTI-CHEAT SANITIZATION:
     // Only send the drawn tile (zimo.p) if THIS guest drew it!
-    // For other players, strip the tile parameter completely.
-    const isSelf = zimo.l === this._seatIndex;
+    const myMenfeng = (this as any)._menfeng ?? this._seatIndex;
+    const isSelf = zimo.l === myMenfeng;
+    const remaining = (this as any)._model?.shan?.paishu;
     const sanitizedMsg: PeerNetworkMessage = {
       type: 'table_sync',
       data: {
@@ -204,13 +618,14 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
         l: zimo.l,
         p: isSelf ? zimo.p : '', // Mask tile drawn by opponents
         gangzimo,
+        remaining,
       },
     };
     this.send(sanitizedMsg);
 
     if (isSelf) {
       // It is this remote guest's turn to act!
-      const availableActions = this.computeTurnActions();
+      const availableActions = computePlayerTurnActions(this);
       this.send({
         type: 'turn_action_request',
         data: {
@@ -221,14 +636,17 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
 
       // 15-second safety auto-discard timer so table never freezes
       this.startSafetyTimer(() => {
-        this.reply({ dapai: zimo.p }); // Tsumogiri default
-      });
+        const legal = this.get_dapai(this.shoupai) || [];
+        const fallback = zimo.p || legal[legal.length - 1] || 'm1';
+        this.reply({ dapai: fallback });
+      }, 15000);
     } else {
       this.reply({});
     }
   }
 
   action_dapai(dapai: any) {
+    const myMenfeng = (this as any)._menfeng ?? this._seatIndex;
     // Public discard information
     this.send({
       type: 'table_sync',
@@ -239,9 +657,9 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
       },
     });
 
-    if (dapai.l !== this._seatIndex) {
+    if (dapai.l !== myMenfeng) {
       // Opponent discarded: check if this guest has call/ron opportunities
-      const callActions = this.computeCallActions(dapai);
+      const callActions = computePlayerCallActions(this, dapai);
       const hasAction =
         callActions.ron ||
         callActions.chi.length > 0 ||
@@ -258,10 +676,10 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
           },
         });
 
-        // 10-second safety pass timer
+        // 12-second safety pass timer
         this.startSafetyTimer(() => {
           this.reply({});
-        });
+        }, 12000);
       } else {
         this.reply({});
       }
@@ -271,6 +689,7 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
   }
 
   action_fulou(fulou: any) {
+    const myMenfeng = (this as any)._menfeng ?? this._seatIndex;
     // Public meld call
     this.send({
       type: 'table_sync',
@@ -281,9 +700,9 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
       },
     });
 
-    if (fulou.l === this._seatIndex && !fulou.m.match(/^[mpsz]\d{4}/)) {
+    if (fulou.l === myMenfeng && !fulou.m.match(/^[mpsz]\d{4}/)) {
       // Guest called Chi or Pon: prompt for discard
-      const discardActions = this.computeDiscardOnlyActions();
+      const discardActions = computePlayerDiscardOnlyActions(this);
       this.send({
         type: 'turn_action_request',
         data: {
@@ -292,17 +711,17 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
       });
 
       this.startSafetyTimer(() => {
-        // Discard first available tile if timed out
-        const shoupai = (this as any)._shoupai || this.shoupai;
-        const defaultTile = shoupai ? shoupai.get_dapai()[0] : 'm1';
+        const legal = this.get_dapai(this.shoupai) || [];
+        const defaultTile = legal[0] || 'm1';
         this.reply({ dapai: defaultTile });
-      });
+      }, 15000);
     } else {
       this.reply({});
     }
   }
 
   action_gang(gang: any) {
+    const myMenfeng = (this as any)._menfeng ?? this._seatIndex;
     this.send({
       type: 'table_sync',
       data: {
@@ -311,7 +730,31 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
         m: gang.m,
       },
     });
+
+    if (gang.l !== myMenfeng && !gang.m.match(/^[mpsz]\d{4}$/)) {
+      const chankanActions = computePlayerChankanActions(this, gang);
+      if (chankanActions.ron) {
+        this.send({
+          type: 'call_action_request',
+          data: {
+            availableActions: chankanActions,
+          },
+        });
+        this.startSafetyTimer(() => {
+          this.reply({});
+        }, 12000);
+        return;
+      }
+    }
     this.reply({});
+  }
+
+  kaigang(kaigang: any) {
+    super.kaigang(kaigang);
+    try {
+      this._fallbackCpu.kaigang(kaigang);
+    } catch {}
+    this.action_kaigang(kaigang);
   }
 
   action_kaigang(kaigang: any) {
@@ -331,6 +774,7 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
       data: {
         type: 'hule',
         ...hule,
+        revealedHands: this._host.getRevealedHands(false),
       },
     });
     this.reply({});
@@ -342,6 +786,7 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
       data: {
         type: 'pingju',
         ...pingju,
+        revealedHands: this._host.getRevealedHands(true),
       },
     });
     this.reply({});
@@ -353,6 +798,7 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
       data: {
         type: 'jieju',
         paipu,
+        playerIds: this._host.getCurrentPlayerIds(),
       },
     });
     this.reply({});
@@ -391,193 +837,10 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
   reply(response: any = {}) {
     const cb = this._pendingCallback;
     this._pendingCallback = undefined;
+    this._lastMsg = null;
     if (cb) {
       cb(response);
     }
-  }
-
-  /**
-   * Calculates turn actions (discard, riichi, tsumo, ankan) for guest
-   */
-  private computeTurnActions(): AvailableActions {
-    const shoupai = (this as any)._shoupai || this.shoupai;
-    const rule = (this as any)._rule;
-    const model = (this as any)._model;
-    const menfeng = (this as any)._menfeng;
-    const zhuangfeng = (this as any)._zhuangfeng;
-    if (!shoupai) return this.emptyActions();
-
-    const discardableTiles = (shoupai.get_dapai(rule['喰い替え許可レベル']) || []).map((t: string) =>
-      toStandardTile(t)
-    );
-
-    // Riichi check
-    let riichiAllowed = false;
-    let riichiDiscards: string[] = [];
-    if (
-      rule['一発あり'] !== undefined &&
-      shoupai._menzen &&
-      !model.lizhi[menfeng] &&
-      model.defen[menfeng] >= 1000 &&
-      model.shan.paishu >= 4
-    ) {
-      const lizhiTiles = shoupai.get_lizhi_dapai(rule['喰い替え許可レベル']);
-      if (lizhiTiles && lizhiTiles.length > 0) {
-        riichiAllowed = true;
-        riichiDiscards = lizhiTiles.map((t: string) => toStandardTile(t));
-      }
-    }
-
-    // Tsumo check
-    const canTsumo = !!(
-      rule &&
-      (Majiang.Util as any).hule(
-        shoupai,
-        null,
-        zhuangfeng,
-        menfeng,
-        rule['場数'],
-        rule['クイタンあり'],
-        rule['後付けあり'],
-        rule['形式テンパイあり']
-      )
-    );
-
-    // Gang check (Ankan / Kakan)
-    const gangOptions: GangOption[] = [];
-    const ankanList = shoupai.get_gang_mianzi() || [];
-    for (const m of ankanList) {
-      const pm = parseMeld(m);
-      gangOptions.push({
-        meld: m,
-        tiles: pm.tiles,
-        type: pm.type as 'ankan' | 'kakan',
-      });
-    }
-
-    return {
-      canDiscard: true,
-      discardableTiles,
-      riichi: {
-        allowed: riichiAllowed,
-        discardTiles: riichiDiscards,
-      },
-      tsumo: canTsumo,
-      ron: false,
-      chi: [],
-      peng: [],
-      gang: gangOptions,
-      pass: false,
-      kyuushuu: false,
-    };
-  }
-
-  private computeCallActions(dapai: any): AvailableActions {
-    const shoupai = (this as any)._shoupai || this.shoupai;
-    const rule = (this as any)._rule;
-    const model = (this as any)._model;
-    const menfeng = (this as any)._menfeng;
-    const zhuangfeng = (this as any)._zhuangfeng;
-    if (!shoupai) return this.emptyActions();
-
-    const tile = dapai.p;
-    const fromSeat = dapai.l;
-    const isKamicha = (fromSeat + 1) % 4 === menfeng;
-
-    // Ron check
-    const canRon = !!(
-      rule &&
-      (Majiang.Util as any).hule(
-        shoupai,
-        tile + '-',
-        zhuangfeng,
-        menfeng,
-        rule['場数'],
-        rule['クイタンあり'],
-        rule['後付けあり'],
-        rule['形式テンパイあり']
-      )
-    );
-
-    // Chi check (Kamicha discard only)
-    const chiOptions: ChiOption[] = [];
-    if (isKamicha && !model.lizhi[menfeng]) {
-      const chiMelds = shoupai.get_chi_mianzi(tile, rule['喰い替え許可レベル']) || [];
-      for (const m of chiMelds) {
-        const pm = parseMeld(m);
-        chiOptions.push({ meld: m, tiles: pm.tiles });
-      }
-    }
-
-    // Pon check
-    const pengOptions: PengOption[] = [];
-    if (!model.lizhi[menfeng]) {
-      const pengMelds = shoupai.get_peng_mianzi(tile) || [];
-      for (const m of pengMelds) {
-        const pm = parseMeld(m);
-        pengOptions.push({ meld: m, tiles: pm.tiles });
-      }
-    }
-
-    // Minkan check
-    const gangOptions: GangOption[] = [];
-    if (!model.lizhi[menfeng] && model.shan.paishu > 0) {
-      const minkanMelds = shoupai.get_gang_mianzi(tile) || [];
-      for (const m of minkanMelds) {
-        const pm = parseMeld(m);
-        gangOptions.push({ meld: m, tiles: pm.tiles, type: 'minkan' });
-      }
-    }
-
-    const hasAnyCall = canRon || chiOptions.length > 0 || pengOptions.length > 0 || gangOptions.length > 0;
-
-    return {
-      canDiscard: false,
-      discardableTiles: [],
-      riichi: { allowed: false, discardTiles: [] },
-      tsumo: false,
-      ron: canRon,
-      chi: chiOptions,
-      peng: pengOptions,
-      gang: gangOptions,
-      pass: hasAnyCall,
-      kyuushuu: false,
-    };
-  }
-
-  private computeDiscardOnlyActions(): AvailableActions {
-    const shoupai = (this as any)._shoupai || this.shoupai;
-    if (!shoupai) return this.emptyActions();
-    const discardableTiles = (shoupai.get_dapai(this._rule['喰い替え許可レベル']) || []).map((t: string) =>
-      toStandardTile(t)
-    );
-    return {
-      canDiscard: true,
-      discardableTiles,
-      riichi: { allowed: false, discardTiles: [] },
-      tsumo: false,
-      ron: false,
-      chi: [],
-      peng: [],
-      gang: [],
-      pass: false,
-      kyuushuu: false,
-    };
-  }
-
-  private emptyActions(): AvailableActions {
-    return {
-      canDiscard: false,
-      discardableTiles: [],
-      riichi: { allowed: false, discardTiles: [] },
-      tsumo: false,
-      ron: false,
-      chi: [],
-      peng: [],
-      gang: [],
-      pass: false,
-      kyuushuu: false,
-    };
   }
 }
 
@@ -597,6 +860,8 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
   private _game: Game | null = null;
   private _rule: RuleConfig;
   private _humanHostPlayer: any = null;
+  private _myMenfeng: number = 0;
+  private _playerIds: number[] = [0, 1, 2, 3];
   private _guestProxies: Map<number, RemoteGuestPlayerProxy> = new Map();
   private _cpuPlayers: Map<number, CpuPlayer> = new Map();
   private _state: MahjongGameState;
@@ -614,6 +879,39 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     this.players = options.players;
     this._rule = createStandardRules({ gameType: options.gameMode });
     this._state = this.getInitialState(options.gameMode);
+  }
+
+  public get myMenfeng() {
+    return this._myMenfeng;
+  }
+
+  public getCurrentPlayerIds(): number[] {
+    return this._game?.model?.player_id ? [...this._game.model.player_id] : [...this._playerIds];
+  }
+
+  public getRevealedHands(includeTenpai: boolean): RoundResult['revealedHands'] {
+    const model = this._game?.model;
+    if (!model?.shoupai) return undefined;
+    return [0, 1, 2, 3].map((seatIdx) => {
+      const shoupai = model.shoupai[seatIdx];
+      const extracted = extractHandTiles(shoupai);
+      let isTenpai: boolean | undefined;
+      let waits: string[] | undefined;
+      if (includeTenpai) {
+        isTenpai = Majiang.Util.xiangting(shoupai) === 0;
+        waits = isTenpai
+          ? (Majiang.Util.tingpai(shoupai) || []).map(toStandardTile)
+          : [];
+      }
+      return {
+        seat: seatIdx,
+        playerName: this._state.players[seatIdx]?.name || model.player[model.player_id[seatIdx]],
+        tiles: extracted.tiles,
+        melds: extracted.melds,
+        isTenpai,
+        waits,
+      };
+    });
   }
 
   public get status() {
@@ -665,13 +963,14 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
    * Initializes PeerJS listener and launches the match once remote human guests are connected
    */
   public async init(peerInstance?: any): Promise<void> {
-    const PeerClass = await getPeerClass();
     const myAssignment = this.players.find((p) => p.seatIndex === 0);
     const hostPeerId = myAssignment?.peerId || `mahjong_host_${this.roomCode}_${Date.now()}`;
 
-    this._peer =
-      peerInstance ||
-      new PeerClass(hostPeerId, {
+    if (peerInstance) {
+      this._peer = peerInstance;
+    } else {
+      const PeerClass = await getPeerClass();
+      this._peer = new PeerClass(hostPeerId, {
         debug: 1,
         config: {
           iceServers: [
@@ -680,6 +979,7 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
           ],
         },
       });
+    }
 
     this._peer.on('open', () => {
       this.setStatus('waiting_for_players');
@@ -736,11 +1036,20 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
   }
 
   private hotSwapGuestToCpu(seatIndex: number) {
-    const cpu = createCpuPlayer(seatIndex, {
-      delayMs: 600,
-    });
+    const proxy = this._guestProxies.get(seatIndex);
+    const cpu = proxy?.fallbackCpu || createCpuPlayer(seatIndex, { delayMs: 600 });
     this._cpuPlayers.set(seatIndex, cpu);
     this._guestProxies.delete(seatIndex);
+
+    // Replace player reference inside running Majiang.Game so future turns run on CPU
+    if (this._game && Array.isArray((this._game as any)._players)) {
+      (this._game as any)._players[seatIndex] = cpu;
+    }
+
+    // Flush any pending callback on the disconnected proxy via the shadow CPU
+    if (proxy) {
+      proxy.takeOverWithFallbackCpu();
+    }
 
     // Notify other players
     this.broadcast({
@@ -809,7 +1118,19 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
 
       action_gang(gang: any) {
         this._authority.handleHostGang(gang);
+        if (gang.l !== this._menfeng && !gang.m.match(/^[mpsz]\d{4}$/)) {
+          const chankan = computePlayerChankanActions(this, gang);
+          if (chankan.ron) {
+            this._authority.setHostAvailableActions(chankan);
+            return;
+          }
+        }
         this.reply({});
+      }
+
+      kaigang(kaigang: any) {
+        super.kaigang(kaigang);
+        this._authority.handleHostKaigang(kaigang);
       }
 
       action_kaigang(kaigang: any) {
@@ -818,12 +1139,12 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
 
       action_hule(hule: any) {
         this._authority.handleHostHule(hule);
-        this.reply({});
+        // Hold reply until Host clicks Next Round in AgariModal
       }
 
       action_pingju(pingju: any) {
         this._authority.handleHostPingju(pingju);
-        this.reply({});
+        // Hold reply until Host clicks Next Round in AgariModal
       }
 
       action_jieju(paipu: any) {
@@ -882,24 +1203,45 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
   }
 
   private handleHostQipai(qipai: any) {
+    const model = this._humanHostPlayer?.model || this._game?.model;
+    const myMenfeng: number = this._humanHostPlayer?._menfeng ?? 0;
+    this._myMenfeng = myMenfeng;
+    const playerIds: number[] = model?.player_id ? [...model.player_id] : [0, 1, 2, 3];
+    this._playerIds = playerIds;
+
+    const roundWind = SEAT_NAMES[qipai.zhuangfeng % 4] || '東';
+    const roundNumber = qipai.jushu + 1;
+    const maxWindIdx = this._rule['場数'] === 1 ? 0 : 1;
+    const isAllLast =
+      (qipai.zhuangfeng === maxWindIdx && roundNumber === 4) ||
+      qipai.zhuangfeng > maxWindIdx;
+
     const round: RoundInfo = {
-      gameType: (this._rule['場数'] === 1 ? 'tonpuu' : 'hanchan'),
-      wind: SEAT_NAMES[qipai.zhuangfeng] || '東',
-      roundNumber: qipai.jushu + 1,
-      displayName: `${SEAT_NAMES[qipai.zhuangfeng]}${qipai.jushu + 1}局`,
-      honba: qipai.changbang,
-      riichiSticks: qipai.lizhibang,
-      dealerIndex: qipai.jushu,
-      isAllLast: (qipai.zhuangfeng === 1 && qipai.jushu === 3) || (this._rule['場数'] === 1 && qipai.jushu === 3),
+      gameType: this._rule['場数'] === 1 ? 'tonpuu' : 'hanchan',
+      wind: roundWind,
+      roundNumber,
+      displayName: isAllLast
+        ? `${roundWind}${roundNumber}局 (オーラス)`
+        : `${roundWind}${roundNumber}局`,
+      honba: qipai.changbang || 0,
+      riichiSticks: qipai.lizhibang || 0,
+      dealerIndex: 0,
+      isAllLast,
     };
 
-    const myShoupaiStr = qipai.shoupai[0];
-    const myShoupai = Majiang.Shoupai.fromString(myShoupaiStr);
-    const handInfo = extractHandTiles(myShoupai);
+    const scores = [...(qipai.defen || [25000, 25000, 25000, 25000])];
+    const players = buildSeatPlayersInfo(playerIds, this.players, scores);
+
+    const myShoupaiStr = qipai.shoupai?.[myMenfeng] || '';
+    const myShoupai = myShoupaiStr ? Majiang.Shoupai.fromString(myShoupaiStr) : this._humanHostPlayer?.shoupai;
+    const handInfo = myShoupai
+      ? extractHandTiles(myShoupai)
+      : { tiles: [], concealedTiles: [], tsumoTile: null, melds: [] };
 
     this.updateState({
       round,
-      scores: [...qipai.defen],
+      scores,
+      players,
       doraIndicators: [toStandardTile(qipai.baopai)],
       discards: [[], [], [], []],
       melds: [[], [], [], []],
@@ -912,30 +1254,36 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
         shanten: 8,
         waits: [],
       },
-      availableActions: this.emptyActions(),
+      availableActions: getEmptyActions(),
     });
   }
 
-  private handleHostZimo(zimo: any, gangzimo?: boolean) {
-    const remaining = this._game?.model.shan.paishu ?? Math.max(0, this._state.remainingTiles - 1);
-    this.updateState({
-      remainingTiles: remaining,
-      activeTurn: zimo.l,
+  private handleHostZimo(zimo: any, _gangzimo?: boolean) {
+    const remaining = this._game?.model.shan?.paishu ?? Math.max(0, this._state.remainingTiles - 1);
+    const players = this._state.players.map((p, idx) => {
+      const meldCount = this._state.melds[idx]?.length || 0;
+      const base = Math.max(1, 13 - meldCount * 3);
+      return { ...p, handCount: idx === zimo.l ? base + 1 : base };
     });
 
-    if (zimo.l === 0) {
-      // Host's own draw
-      const shoupai = this._humanHostPlayer?._shoupai;
+    const patch: Partial<MahjongGameState> = {
+      remainingTiles: remaining,
+      activeTurn: zimo.l,
+      players,
+    };
+
+    if (zimo.l === this._myMenfeng) {
+      const shoupai = this._humanHostPlayer?.shoupai;
       if (shoupai) {
         const hand = extractHandTiles(shoupai);
-        this.updateState({
-          myHand: {
-            ...this._state.myHand,
-            ...hand,
-          },
-        });
+        patch.myHand = {
+          ...this._state.myHand,
+          ...hand,
+        };
       }
     }
+
+    this.updateState(patch);
   }
 
   private handleHostDapai(dapai: any) {
@@ -955,27 +1303,103 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
       idx === dapai.l ? [...pond, discardItem] : pond
     );
 
-    this.updateState({
-      discards: newDiscards,
-      lastDiscard: { seat: dapai.l, tile: stdTile, isRiichi },
-      availableActions: this.emptyActions(),
+    const players = this._state.players.map((p, idx) => {
+      if (idx === dapai.l) {
+        const meldCount = this._state.melds[idx]?.length || 0;
+        return {
+          ...p,
+          isRiichi: p.isRiichi || isRiichi,
+          handCount: Math.max(1, 13 - meldCount * 3),
+        };
+      }
+      return p;
     });
+
+    const patch: Partial<MahjongGameState> = {
+      discards: newDiscards,
+      players,
+      lastDiscard: { seat: dapai.l, tile: stdTile, isRiichi },
+      availableActions: getEmptyActions(),
+    };
+
+    if (dapai.l === this._myMenfeng && this._humanHostPlayer?.shoupai) {
+      const hand = extractHandTiles(this._humanHostPlayer.shoupai);
+      patch.myHand = { ...this._state.myHand, ...hand };
+    }
+
+    this.updateState(patch);
   }
 
   private handleHostFulou(fulou: any) {
+    const seat = fulou.l;
     const meldObj = parseMeld(fulou.m);
+
+    const lastSeat = (seat + '_-=+'.indexOf(fulou.m.match(/[\+\=\-]/)?.[0] || ' ')) % 4;
+    const newDiscards = this._state.discards.map((row, idx) => {
+      if (idx === lastSeat && row.length > 0) {
+        const updated = [...row];
+        updated[updated.length - 1] = { ...updated[updated.length - 1], isCalled: true };
+        return updated;
+      }
+      return row;
+    });
+
     const newMelds = this._state.melds.map((mList, idx) =>
-      idx === fulou.l ? [...mList, meldObj] : mList
+      idx === seat ? [...mList, meldObj] : mList
     );
 
-    this.updateState({
+    const players = this._state.players.map((p, idx) =>
+      idx === seat
+        ? { ...p, menzen: p.menzen && meldObj.type === 'ankan', melds: newMelds[idx] }
+        : p
+    );
+
+    const patch: Partial<MahjongGameState> = {
+      discards: newDiscards,
       melds: newMelds,
-      activeTurn: fulou.l,
-    });
+      players,
+      activeTurn: seat,
+    };
+
+    if (seat === this._myMenfeng && this._humanHostPlayer?.shoupai) {
+      const hand = extractHandTiles(this._humanHostPlayer.shoupai);
+      patch.myHand = { ...this._state.myHand, ...hand };
+    }
+
+    this.updateState(patch);
   }
 
   private handleHostGang(gang: any) {
-    // Handled in kaigang/fulou
+    const seat = gang.l;
+    const meldObj = parseMeld(gang.m);
+
+    const newMelds = this._state.melds.map((row, idx) => {
+      if (idx === seat) {
+        if (meldObj.type === 'kakan') {
+          const basePrefix = meldObj.raw.slice(0, 5);
+          return row.map((m) => (m.raw.startsWith(basePrefix) ? meldObj : m));
+        }
+        return [...row, meldObj];
+      }
+      return row;
+    });
+
+    const players = this._state.players.map((p, idx) =>
+      idx === seat ? { ...p, melds: newMelds[idx] } : p
+    );
+
+    const patch: Partial<MahjongGameState> = {
+      melds: newMelds,
+      players,
+      activeTurn: seat,
+    };
+
+    if (seat === this._myMenfeng && this._humanHostPlayer?.shoupai) {
+      const hand = extractHandTiles(this._humanHostPlayer.shoupai);
+      patch.myHand = { ...this._state.myHand, ...hand };
+    }
+
+    this.updateState(patch);
   }
 
   private handleHostKaigang(kaigang: any) {
@@ -988,185 +1412,99 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
   private handleHostHule(hule: any) {
     const deltaScores = hule.fenpei || [0, 0, 0, 0];
     const newScores = this._state.scores.map((s, idx) => s + (deltaScores[idx] || 0));
+    const isTobi = !!this._rule['トビ終了あり'] && newScores.some((s) => s < 0);
 
-    const roundResult: RoundResult = {
-      type: 'hule',
-      name: hule.baojia !== undefined ? 'ロン和了' : 'ツモ和了',
-      winnerSeat: hule.l,
-      winnerName: this.players[hule.l]?.playerName || `席 ${SEAT_NAMES[hule.l]}`,
-      loserSeat: hule.baojia,
-      loserName: hule.baojia !== undefined ? this.players[hule.baojia]?.playerName : undefined,
-      han: hule.fanshu,
-      fu: hule.fu,
-      points: hule.defen,
-      deltaScores,
-      doraIndicators: [...this._state.doraIndicators],
-      uraDoraIndicators: (hule.fubaopai || []).map(toStandardTile),
-      winTile: toStandardTile(hule.hupai),
-      winType: hule.baojia !== undefined ? 'ron' : 'tsumo',
-    };
+    const roundResult = buildHuleRoundResult(
+      hule,
+      this._state.scores,
+      this._state.doraIndicators,
+      this._state.players,
+      this._state.lastDiscard?.tile,
+      this._game?.model?.shoupai,
+      this.getRevealedHands(false),
+      isTobi
+    );
 
     this.updateState({
       gameStatus: 'round_end',
       scores: newScores,
       roundResult,
-      availableActions: this.emptyActions(),
+      availableActions: getEmptyActions(),
     });
   }
 
   private handleHostPingju(pingju: any) {
     const deltaScores = pingju.fenpei || [0, 0, 0, 0];
     const newScores = this._state.scores.map((s, idx) => s + (deltaScores[idx] || 0));
+    const isTobi = !!this._rule['トビ終了あり'] && newScores.some((s) => s < 0);
 
     const roundResult: RoundResult = {
       type: 'pingju',
       name: pingju.name || '荒牌平局 (流局)',
       deltaScores,
+      initialScores: [...this._state.scores],
       doraIndicators: [...this._state.doraIndicators],
+      revealedHands: this.getRevealedHands(true),
+      isGameOver: isTobi,
     };
 
     this.updateState({
       gameStatus: 'round_end',
       scores: newScores,
       roundResult,
-      availableActions: this.emptyActions(),
+      availableActions: getEmptyActions(),
     });
   }
 
   private handleHostJieju(paipu: any) {
+    const playerIds = this.getCurrentPlayerIds();
+    const defenByPid: number[] = paipu?.defen || [0, 1, 2, 3].map((pid) => {
+      const seat = playerIds.indexOf(pid);
+      return seat >= 0 ? this._state.scores[seat] : 25000;
+    });
+    const seatScores = [0, 1, 2, 3].map((seat) => defenByPid[playerIds[seat]] ?? this._state.scores[seat]);
+    const finalResult = buildFinalGameResult(
+      defenByPid,
+      playerIds,
+      this.players,
+      this._state.round.gameType
+    );
+
     this.updateState({
+      scores: seatScores,
+      finalResult,
+      roundResult: this._state.roundResult ? { ...this._state.roundResult, isGameOver: true } : null,
       gameStatus: 'game_over',
+      availableActions: getEmptyActions(),
     });
   }
 
-  // Action calculation for Host (Seat 0)
+  public setHostAvailableActions(actions: AvailableActions) {
+    this.updateState({ availableActions: actions });
+  }
+
+  // Action calculation for Host (dynamic _menfeng seat)
   public computeHostTurnActions() {
-    const shoupai = this._humanHostPlayer?._shoupai;
-    if (!shoupai) return;
-
-    const discardableTiles = (shoupai.get_dapai(this._rule['喰い替え許可レベル']) || []).map((t: string) =>
-      toStandardTile(t)
-    );
-
-    let riichiAllowed = false;
-    let riichiDiscards: string[] = [];
-    if (
-      shoupai._menzen &&
-      !this._game?.model.lizhi[0] &&
-      this._state.scores[0] >= 1000 &&
-      this._state.remainingTiles >= 4
-    ) {
-      const lizhiTiles = shoupai.get_lizhi_dapai(this._rule['喰い替え許可レベル']);
-      if (lizhiTiles && lizhiTiles.length > 0) {
-        riichiAllowed = true;
-        riichiDiscards = lizhiTiles.map((t: string) => toStandardTile(t));
-      }
-    }
-
-    const canTsumo = !!(Majiang.Util as any).hule(
-      shoupai,
-      null,
-      this._game?.model.zhuangfeng,
-      0,
-      this._rule['場数'],
-      this._rule['クイタンあり'],
-      this._rule['後付けあり'],
-      this._rule['形式テンパイあり']
-    );
-
+    if (!this._humanHostPlayer) return;
     this.updateState({
-      availableActions: {
-        canDiscard: true,
-        discardableTiles,
-        riichi: { allowed: riichiAllowed, discardTiles: riichiDiscards },
-        tsumo: canTsumo,
-        ron: false,
-        chi: [],
-        peng: [],
-        gang: [],
-        pass: false,
-        kyuushuu: false,
-      },
+      availableActions: computePlayerTurnActions(this._humanHostPlayer),
     });
   }
 
   public computeHostCallActions(dapai: any) {
-    const shoupai = (this._humanHostPlayer as any)?._shoupai || this._humanHostPlayer?.shoupai;
-    if (!shoupai) return;
-
-    const tile = dapai.p;
-    const isKamicha = dapai.l === 3;
-
-    const canRon = !!(Majiang.Util as any).hule(
-      shoupai,
-      tile + '-',
-      this._game?.model.zhuangfeng,
-      0,
-      this._rule['場数'],
-      this._rule['クイタンあり'],
-      this._rule['後付けあり'],
-      this._rule['形式テンパイあり']
-    );
-
-    const chiOptions: ChiOption[] = [];
-    if (isKamicha && !(this._game?.model as any)?.lizhi?.[0]) {
-      const chiMelds = shoupai.get_chi_mianzi(tile, this._rule['喰い替え許可レベル']) || [];
-      for (const m of chiMelds) {
-        const pm = parseMeld(m);
-        chiOptions.push({ meld: m, tiles: pm.tiles });
-      }
-    }
-
-    const pengOptions: PengOption[] = [];
-    if (!this._game?.model.lizhi[0]) {
-      const pengMelds = shoupai.get_peng_mianzi(tile) || [];
-      for (const m of pengMelds) {
-        const pm = parseMeld(m);
-        pengOptions.push({ meld: m, tiles: pm.tiles });
-      }
-    }
-
-    const hasAnyCall = canRon || chiOptions.length > 0 || pengOptions.length > 0;
-
-    if (hasAnyCall) {
-      this.updateState({
-        availableActions: {
-          canDiscard: false,
-          discardableTiles: [],
-          riichi: { allowed: false, discardTiles: [] },
-          tsumo: false,
-          ron: canRon,
-          chi: chiOptions,
-          peng: pengOptions,
-          gang: [],
-          pass: true,
-          kyuushuu: false,
-        },
-      });
+    if (!this._humanHostPlayer) return;
+    const callActions = computePlayerCallActions(this._humanHostPlayer, dapai);
+    if (callActions.pass) {
+      this.updateState({ availableActions: callActions });
     } else {
-      this._humanHostPlayer?.reply({});
+      this._humanHostPlayer.reply({});
     }
   }
 
   public computeHostDiscardOnlyActions() {
-    const shoupai = this._humanHostPlayer?._shoupai;
-    if (!shoupai) return;
-    const discardableTiles = (shoupai.get_dapai(this._rule['喰い替え許可レベル']) || []).map((t: string) =>
-      toStandardTile(t)
-    );
+    if (!this._humanHostPlayer) return;
     this.updateState({
-      availableActions: {
-        canDiscard: true,
-        discardableTiles,
-        riichi: { allowed: false, discardTiles: [] },
-        tsumo: false,
-        ron: false,
-        chi: [],
-        peng: [],
-        gang: [],
-        pass: false,
-        kyuushuu: false,
-      },
+      availableActions: computePlayerDiscardOnlyActions(this._humanHostPlayer),
     });
   }
 
@@ -1205,7 +1543,11 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
 
   public callGang(meld: string) {
     this.updateState({ availableActions: this.emptyActions() });
-    this._humanHostPlayer?.reply({ gang: meld });
+    if (meld.match(/^[mpsz]\d{4}[\+\=\-]/)) {
+      this._humanHostPlayer?.reply({ fulou: meld });
+    } else {
+      this._humanHostPlayer?.reply({ gang: meld });
+    }
   }
 
   public passAction() {
@@ -1225,7 +1567,11 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
         roundResult: null,
         availableActions: this.emptyActions(),
       });
-      this._game.last();
+      if (this._humanHostPlayer?.reply) {
+        this._humanHostPlayer.reply({});
+      } else {
+        this._game.last();
+      }
     }
   }
 
@@ -1349,6 +1695,9 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
   private _statusListeners: Set<(status: MultiplayerSessionStatus) => void> = new Set();
   private _ticketId: string;
   private _myShoupai: Shoupai | null = null;
+  private _myMenfeng: number;
+  private _playerIds: number[] = [0, 1, 2, 3];
+  private _heartbeatTimer?: ReturnType<typeof setInterval>;
 
   constructor(options: {
     roomCode: string;
@@ -1360,10 +1709,15 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
   }) {
     this.roomCode = options.roomCode;
     this.mySeatIndex = options.seatIndex;
+    this._myMenfeng = options.seatIndex;
     this._hostPeerId = options.hostPeerId;
     this._ticketId = options.ticketId;
     this.players = options.players;
     this._state = this.getInitialState(options.gameMode);
+  }
+
+  public get myMenfeng() {
+    return this._myMenfeng;
   }
 
   public get status() {
@@ -1432,6 +1786,14 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
             ticketId: this._ticketId,
           },
         });
+        if (this._heartbeatTimer) clearInterval(this._heartbeatTimer);
+        this._heartbeatTimer = setInterval(() => {
+          if (this._conn && this._conn.open) {
+            try {
+              this._conn.send({ type: 'ping', timestamp: Date.now() });
+            } catch {}
+          }
+        }, 10000);
       });
 
       conn.on('data', (raw: unknown) => {
@@ -1439,6 +1801,10 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
       });
 
       conn.on('close', () => {
+        if (this._heartbeatTimer) {
+          clearInterval(this._heartbeatTimer);
+          this._heartbeatTimer = undefined;
+        }
         this.setStatus('disconnected');
       });
 
@@ -1460,7 +1826,7 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
       this.setStatus('playing');
       const data = msg.data || {};
       this.updateState({
-        activeTurn: this.mySeatIndex,
+        activeTurn: this._myMenfeng,
         availableActions: data.availableActions || this.emptyActions(),
       });
     } else if (msg.type === 'call_action_request') {
@@ -1469,7 +1835,14 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
         availableActions: data.availableActions || this.emptyActions(),
       });
     } else if (msg.type === 'player_disconnected') {
-      // Disconnection notice
+      // Disconnection notice - mark affected seat as CPU bot locally
+      const discPid = msg.seatIndex;
+      if (discPid !== undefined) {
+        const players = this._state.players.map((p) =>
+          p.id === discPid ? { ...p, isHuman: false } : p
+        );
+        this.updateState({ players });
+      }
     }
   }
 
@@ -1477,29 +1850,49 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
     if (!data) return;
 
     if (data.type === 'qipai') {
+      if (typeof data.myMenfeng === 'number') {
+        this._myMenfeng = data.myMenfeng;
+      }
+      if (Array.isArray(data.playerIds)) {
+        this._playerIds = data.playerIds;
+      }
+
+      const roundWind = SEAT_NAMES[data.zhuangfeng % 4] || '東';
+      const roundNumber = data.jushu + 1;
+      const maxWindIdx = this._state.round.gameType === 'tonpuu' ? 0 : 1;
+      const isAllLast =
+        (data.zhuangfeng === maxWindIdx && roundNumber === 4) ||
+        data.zhuangfeng > maxWindIdx;
+
       const round: RoundInfo = {
         gameType: this._state.round.gameType,
-        wind: SEAT_NAMES[data.zhuangfeng] || '東',
-        roundNumber: data.jushu + 1,
-        displayName: `${SEAT_NAMES[data.zhuangfeng]}${data.jushu + 1}局`,
-        honba: data.changbang,
-        riichiSticks: data.lizhibang,
-        dealerIndex: data.jushu,
-        isAllLast: data.jushu === 3,
+        wind: roundWind,
+        roundNumber,
+        displayName: isAllLast
+          ? `${roundWind}${roundNumber}局 (オーラス)`
+          : `${roundWind}${roundNumber}局`,
+        honba: data.changbang || 0,
+        riichiSticks: data.lizhibang || 0,
+        dealerIndex: 0,
+        isAllLast,
       };
 
+      const scores = [...(data.defen || [25000, 25000, 25000, 25000])];
+      const players = buildSeatPlayersInfo(this._playerIds, this.players, scores);
+
+      let myHand = this._state.myHand;
       if (data.shoupai) {
         this._myShoupai = Majiang.Shoupai.fromString(data.shoupai);
         const hand = extractHandTiles(this._myShoupai);
-        this.updateState({
-          myHand: { ...this._state.myHand, ...hand },
-        });
+        myHand = { ...this._state.myHand, ...hand };
       }
 
       this.updateState({
         gameStatus: 'playing',
         round,
-        scores: [...data.defen],
+        scores,
+        players,
+        myHand,
         doraIndicators: [toStandardTile(data.baopai)],
         discards: [[], [], [], []],
         melds: [[], [], [], []],
@@ -1509,33 +1902,35 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
         availableActions: this.emptyActions(),
       });
     } else if (data.type === 'zimo') {
-      const remaining = Math.max(0, this._state.remainingTiles - 1);
-      const isSelf = data.l === this.mySeatIndex;
+      const remaining =
+        typeof data.remaining === 'number'
+          ? data.remaining
+          : Math.max(0, this._state.remainingTiles - 1);
+      const isSelf = data.l === this._myMenfeng;
+
+      const players = this._state.players.map((p, idx) => {
+        const meldCount = this._state.melds[idx]?.length || 0;
+        const base = Math.max(1, 13 - meldCount * 3);
+        return { ...p, handCount: idx === data.l ? base + 1 : base };
+      });
+
+      const patch: Partial<MahjongGameState> = {
+        remainingTiles: remaining,
+        activeTurn: data.l,
+        players,
+      };
 
       if (isSelf && data.p && this._myShoupai) {
         this._myShoupai.zimo(data.p);
         const hand = extractHandTiles(this._myShoupai);
-        this.updateState({
-          myHand: { ...this._state.myHand, ...hand },
-        });
+        patch.myHand = { ...this._state.myHand, ...hand };
       }
 
-      this.updateState({
-        remainingTiles: remaining,
-        activeTurn: data.l,
-      });
+      this.updateState(patch);
     } else if (data.type === 'dapai') {
       const stdTile = toStandardTile(data.p);
       const isRiichi = data.p.includes('*');
       const isTsumogiri = data.p.includes('_');
-
-      if (data.l === this.mySeatIndex && this._myShoupai) {
-        this._myShoupai.dapai(data.p);
-        const hand = extractHandTiles(this._myShoupai);
-        this.updateState({
-          myHand: { ...this._state.myHand, ...hand },
-        });
-      }
 
       const discardItem: DiscardTile = {
         tile: stdTile,
@@ -1549,29 +1944,102 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
         idx === data.l ? [...pond, discardItem] : pond
       );
 
-      this.updateState({
+      const players = this._state.players.map((p, idx) => {
+        if (idx === data.l) {
+          const meldCount = this._state.melds[idx]?.length || 0;
+          return {
+            ...p,
+            isRiichi: p.isRiichi || isRiichi,
+            handCount: Math.max(1, 13 - meldCount * 3),
+          };
+        }
+        return p;
+      });
+
+      const patch: Partial<MahjongGameState> = {
         discards: newDiscards,
+        players,
         lastDiscard: { seat: data.l, tile: stdTile, isRiichi },
         availableActions: this.emptyActions(),
-      });
-    } else if (data.type === 'fulou') {
-      const meldObj = parseMeld(data.m);
-      if (data.l === this.mySeatIndex && this._myShoupai) {
-        this._myShoupai.fulou(data.m);
+      };
+
+      if (data.l === this._myMenfeng && this._myShoupai) {
+        this._myShoupai.dapai(data.p);
         const hand = extractHandTiles(this._myShoupai);
-        this.updateState({
-          myHand: { ...this._state.myHand, ...hand },
-        });
+        patch.myHand = { ...this._state.myHand, ...hand };
       }
 
+      this.updateState(patch);
+    } else if (data.type === 'fulou') {
+      const seat = data.l;
+      const meldObj = parseMeld(data.m);
+
+      const lastSeat = (seat + '_-=+'.indexOf(data.m.match(/[\+\=\-]/)?.[0] || ' ')) % 4;
+      const newDiscards = this._state.discards.map((row, idx) => {
+        if (idx === lastSeat && row.length > 0) {
+          const updated = [...row];
+          updated[updated.length - 1] = { ...updated[updated.length - 1], isCalled: true };
+          return updated;
+        }
+        return row;
+      });
+
       const newMelds = this._state.melds.map((mList, idx) =>
-        idx === data.l ? [...mList, meldObj] : mList
+        idx === seat ? [...mList, meldObj] : mList
       );
 
-      this.updateState({
+      const players = this._state.players.map((p, idx) =>
+        idx === seat
+          ? { ...p, menzen: p.menzen && meldObj.type === 'ankan', melds: newMelds[idx] }
+          : p
+      );
+
+      const patch: Partial<MahjongGameState> = {
+        discards: newDiscards,
         melds: newMelds,
-        activeTurn: data.l,
+        players,
+        activeTurn: seat,
+      };
+
+      if (seat === this._myMenfeng && this._myShoupai) {
+        this._myShoupai.fulou(data.m);
+        const hand = extractHandTiles(this._myShoupai);
+        patch.myHand = { ...this._state.myHand, ...hand };
+      }
+
+      this.updateState(patch);
+    } else if (data.type === 'gang') {
+      const seat = data.l;
+      const meldObj = parseMeld(data.m);
+
+      const newMelds = this._state.melds.map((row, idx) => {
+        if (idx === seat) {
+          if (meldObj.type === 'kakan') {
+            const basePrefix = meldObj.raw.slice(0, 5);
+            return row.map((m) => (m.raw.startsWith(basePrefix) ? meldObj : m));
+          }
+          return [...row, meldObj];
+        }
+        return row;
       });
+
+      const players = this._state.players.map((p, idx) =>
+        idx === seat ? { ...p, melds: newMelds[idx] } : p
+      );
+
+      const patch: Partial<MahjongGameState> = {
+        melds: newMelds,
+        players,
+        activeTurn: seat,
+      };
+
+      if (seat === this._myMenfeng && this._myShoupai) {
+        this._myShoupai.gang(data.m);
+        const hand = extractHandTiles(this._myShoupai);
+        patch.myHand = { ...this._state.myHand, ...hand };
+      }
+
+      this.updateState(patch);
     } else if (data.type === 'kaigang') {
       const dora = toStandardTile(data.baopai);
       this.updateState({
@@ -1580,23 +2048,18 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
     } else if (data.type === 'hule') {
       const deltaScores = data.fenpei || [0, 0, 0, 0];
       const newScores = this._state.scores.map((s, idx) => s + (deltaScores[idx] || 0));
+      const isTobi = newScores.some((s) => s < 0);
 
-      const roundResult: RoundResult = {
-        type: 'hule',
-        name: data.baojia !== undefined ? 'ロン和了' : 'ツモ和了',
-        winnerSeat: data.l,
-        winnerName: this.players[data.l]?.playerName || `席 ${SEAT_NAMES[data.l]}`,
-        loserSeat: data.baojia,
-        loserName: data.baojia !== undefined ? this.players[data.baojia]?.playerName : undefined,
-        han: data.fanshu,
-        fu: data.fu,
-        points: data.defen,
-        deltaScores,
-        doraIndicators: [...this._state.doraIndicators],
-        uraDoraIndicators: (data.fubaopai || []).map(toStandardTile),
-        winTile: toStandardTile(data.hupai),
-        winType: data.baojia !== undefined ? 'ron' : 'tsumo',
-      };
+      const roundResult = buildHuleRoundResult(
+        data,
+        this._state.scores,
+        this._state.doraIndicators,
+        this._state.players,
+        this._state.lastDiscard?.tile,
+        undefined,
+        data.revealedHands,
+        isTobi
+      );
 
       this.updateState({
         gameStatus: 'round_end',
@@ -1607,12 +2070,16 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
     } else if (data.type === 'pingju') {
       const deltaScores = data.fenpei || [0, 0, 0, 0];
       const newScores = this._state.scores.map((s, idx) => s + (deltaScores[idx] || 0));
+      const isTobi = newScores.some((s) => s < 0);
 
       const roundResult: RoundResult = {
         type: 'pingju',
         name: data.name || '荒牌平局 (流局)',
         deltaScores,
+        initialScores: [...this._state.scores],
         doraIndicators: [...this._state.doraIndicators],
+        revealedHands: data.revealedHands,
+        isGameOver: isTobi,
       };
 
       this.updateState({
@@ -1622,7 +2089,26 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
         availableActions: this.emptyActions(),
       });
     } else if (data.type === 'jieju') {
-      this.updateState({ gameStatus: 'game_over' });
+      const playerIds = Array.isArray(data.playerIds) ? data.playerIds : this._playerIds;
+      const defenByPid: number[] = data.paipu?.defen || [0, 1, 2, 3].map((pid) => {
+        const seat = playerIds.indexOf(pid);
+        return seat >= 0 ? this._state.scores[seat] : 25000;
+      });
+      const seatScores = [0, 1, 2, 3].map((seat) => defenByPid[playerIds[seat]] ?? this._state.scores[seat]);
+      const finalResult = buildFinalGameResult(
+        defenByPid,
+        playerIds,
+        this.players,
+        this._state.round.gameType
+      );
+
+      this.updateState({
+        scores: seatScores,
+        finalResult,
+        roundResult: this._state.roundResult ? { ...this._state.roundResult, isGameOver: true } : null,
+        gameStatus: 'game_over',
+        availableActions: this.emptyActions(),
+      });
     }
   }
 
@@ -1665,7 +2151,11 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
   }
 
   public callGang(meld: string) {
-    this.sendReply({ gang: meld });
+    if (meld.match(/^[mpsz]\d{4}[\+\=\-]/)) {
+      this.sendReply({ fulou: meld });
+    } else {
+      this.sendReply({ gang: meld });
+    }
   }
 
   public passAction() {
@@ -1681,6 +2171,10 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
   }
 
   public leave() {
+    if (this._heartbeatTimer) {
+      clearInterval(this._heartbeatTimer);
+      this._heartbeatTimer = undefined;
+    }
     if (this._conn) {
       try {
         this._conn.close();

@@ -244,7 +244,8 @@ export type MahjongEvent =
  */
 export interface MahjongGameOptions {
   gameType?: 'hanchan' | 'tonpuu'; // Default: 'hanchan'
-  playerNames?: string[]; // Defaults: ['あなた', '初級ボット: たけし', '中級ボット: あおい', '上級ボット: けんじ']
+  difficulty?: 'tutorial' | 'normal' | 'strong'; // AI difficulty preset
+  playerNames?: string[]; // Defaults: ['あなた', 'ちよ', 'さくら', 'じん']
   initialScore?: number; // Default: 25000
   returnScore?: number;  // Default: 30000
   hasAkaDora?: boolean;  // Default: true (赤5萬, 赤5筒, 赤5索)
@@ -281,7 +282,7 @@ export interface MatchmakeJoinRequest {
   playerId: string;
   playerName?: string;
   gameMode: 'tonpuu' | 'hanchan';
-  roomCode?: string; // Private room password / code
+  roomCode?: string; // Private room code
   peerId: string;    // PeerJS Peer ID
 }
 
@@ -296,7 +297,17 @@ export interface MatchmakeCancelRequest {
 }
 
 export interface MatchmakeStartBotsRequest {
-  action: 'start_bots';
+  action: 'start_bots' | 'start_game';
+  ticketId: string;
+}
+
+export interface MatchmakeAddBotRequest {
+  action: 'add_bot';
+  ticketId: string;
+}
+
+export interface MatchmakeRemoveBotRequest {
+  action: 'remove_bot';
   ticketId: string;
 }
 
@@ -304,7 +315,19 @@ export type MatchmakeActionRequest =
   | MatchmakeJoinRequest
   | MatchmakePollRequest
   | MatchmakeCancelRequest
-  | MatchmakeStartBotsRequest;
+  | MatchmakeStartBotsRequest
+  | MatchmakeAddBotRequest
+  | MatchmakeRemoveBotRequest;
+
+export interface RoomSlot {
+  seatIndex: number;
+  seatName: SeatName;
+  type: 'human' | 'bot' | 'empty';
+  playerName: string;
+  isHost?: boolean;
+  isMe?: boolean;
+  botDifficulty?: 'beginner' | 'normal' | 'advanced';
+}
 
 export interface MatchmakeResponse {
   status: 'queued' | 'matched' | 'canceled' | 'error';
@@ -322,5 +345,7 @@ export interface MatchmakeResponse {
   isBotFilled?: boolean;
   players?: MultiplayerPlayer[];
   message?: string;
+  isHost?: boolean;
+  roomSlots?: RoomSlot[];
 }
 

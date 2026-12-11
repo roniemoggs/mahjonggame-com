@@ -43,10 +43,12 @@ export interface AtlasTileProps {
   tile: string;
   variant?: 'hand' | 'discard' | 'dora' | 'back' | 'meld';
   direction?: TileDirection;
+  orient?: number;
   selected?: boolean;
   isSideways?: boolean;
   isLast?: boolean;
   isConcealed?: boolean;
+  isCalled?: boolean;
   tileIndex?: number;
   onClick?: () => void;
   className?: string;
@@ -57,10 +59,12 @@ export const AtlasTile: React.FC<AtlasTileProps> = ({
   tile,
   variant = 'hand',
   direction = 'bottom',
+  orient,
   selected = false,
   isSideways = false,
   isLast = false,
   isConcealed = false,
+  isCalled = false,
   tileIndex,
   onClick,
   className = '',
@@ -220,25 +224,47 @@ export const AtlasTile: React.FC<AtlasTileProps> = ({
   }
 
   // Discard / River tile: authentic 3D jade flat tiles with riichimahjong.com textures
-  const isHorizontal =
-    (direction === 'left' || direction === 'right') !== isSideways;
+  let isHorizontal = false;
+  let rotationDeg = 0;
+
+  if (orient !== undefined) {
+    rotationDeg = orient;
+    isHorizontal = orient === 90 || orient === 270;
+  } else {
+    isHorizontal =
+      (direction === 'left' || direction === 'right') !== isSideways;
+    if (!isSideways) {
+      if (direction === 'bottom') rotationDeg = 0;
+      else if (direction === 'top') rotationDeg = 180;
+      else if (direction === 'left') rotationDeg = 90;
+      else if (direction === 'right') rotationDeg = 270;
+    } else {
+      if (direction === 'bottom') rotationDeg = 270;
+      else if (direction === 'top') rotationDeg = 90;
+      else if (direction === 'left') rotationDeg = 0;
+      else if (direction === 'right') rotationDeg = 180;
+    }
+  }
 
   const width = isHorizontal ? 87 : 62;
   const height = isHorizontal ? 68 : 81;
 
-  // Compute rotation angle
-  let rotationDeg = 0;
-  if (!isSideways) {
-    if (direction === 'bottom') rotationDeg = 0;
-    else if (direction === 'top') rotationDeg = 180;
-    else if (direction === 'left') rotationDeg = 90;
-    else if (direction === 'right') rotationDeg = 270;
-  } else {
-    // Riichi declared tile turns 90deg counter-clockwise
-    if (direction === 'bottom') rotationDeg = 270;
-    else if (direction === 'top') rotationDeg = 90;
-    else if (direction === 'left') rotationDeg = 0;
-    else if (direction === 'right') rotationDeg = 180;
+  // If claimed/called by another player in discard river (leaves ghost slot)
+  if (isCalled && variant === 'discard') {
+    return (
+      <div
+        data-region="table-tile-called"
+        className={`relative select-none shrink-0 ${className}`}
+        style={{
+          width: `${width}px`,
+          height: `${height}px`,
+          borderRadius: '5px',
+          background: 'rgba(0, 0, 0, 0.16)',
+          boxShadow: 'inset 0 2px 6px rgba(0, 0, 0, 0.35)',
+          ...style,
+        }}
+      />
+    );
   }
 
   return (

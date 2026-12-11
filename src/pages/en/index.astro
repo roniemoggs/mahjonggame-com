@@ -1,274 +1,279 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import { HomeHeroSection } from '../../components/mahjong/HomeHeroSection';
 import { GameModeSelector } from '../../components/mahjong/GameModeSelector';
-import MahjongTable from '../../components/mahjong/MahjongTable';
 import SiteHeader from '../../components/SiteHeader.astro';
-import LanguagePicker from '../../components/LanguagePicker.astro';
-import { useTranslations } from '../../i18n/utils';
-import { Sparkles, Trophy, Shield, Cpu, Smartphone, BarChart3, Users, Award, BookOpen, Calculator, ArrowRight, Play } from 'lucide-react';
-
-const t = useTranslations('en');
+import SiteFooter from '../../components/SiteFooter.astro';
+import {
+  Sparkles,
+  Trophy,
+  Shield,
+  Cpu,
+  Smartphone,
+  BarChart3,
+  Users,
+  Award,
+  BookOpen,
+  Calculator,
+  ArrowRight,
+  Bot,
+  Zap,
+} from 'lucide-react';
 ---
 
 <Layout
 	lang="en"
-	title={t('site.title')}
-	description={t('site.description')}
+	title="RiichiMahjong.com - Real Riichi Mahjong. Zero friction."
+	description="Open the page, tap Play, and you're at the table — against AI, or live against players around the world. No account, no downloads, no noise. Free authentic Japanese Riichi Mahjong online."
 >
 	<!-- Top Navigation Bar -->
 	<SiteHeader activeNav="game" lang="en" />
 
-	<main class="max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 pb-16 space-y-12">
-		<!-- Interactive Riichi Mahjong Mode Selector & Game Launcher -->
-		<section id="game" class="w-full min-h-[calc(100vh-5rem)] flex flex-col justify-center items-center py-6 sm:py-10">
-			<GameModeSelector client:only="react" lang="en" targetUrl="/en/play" />
-		</section>
+	<main class="w-full pb-20 space-y-16">
+		<!-- Hero Section: Lush Green Felt, Warm Champagne Serif Typography, 3D Floating Tiles -->
+		<HomeHeroSection client:load lang="en" />
 
-		<!-- Hero Section & Feature Overview -->
-		<section class="text-center space-y-5 pt-6 pb-2 border-t border-slate-800/80">
-			<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
-				<Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-				Free Online Japanese Riichi Mahjong • Instant Play in Browser
-			</div>
-			<h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight">
-				{t('hero.title')}
-			</h1>
-			<p class="max-w-2xl mx-auto text-sm sm:text-base text-slate-300 leading-relaxed">
-				Experience authentic 4-player Japanese Riichi Mahjong right in your browser.<br class="hidden sm:inline" />
-				Clean ivory vector tiles, friendly AI opponents, and step-by-step guides make it easy to learn and play.
-			</p>
-
-			<!-- Quick Navigation Cards for Beginners & Reference -->
-			<div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 max-w-4xl mx-auto pt-3 text-left">
+		<!-- Quick Access Tool Cards (Rules, Yaku, Calculator) -->
+		<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+			<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+				{/* Card 1: Beginner Guide */}
 				<a
 					href="/en/guide"
-					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-amber-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
+					class="group p-5 rounded-2xl bg-[#14372a]/90 hover:bg-[#194334] border border-[#26533f] hover:border-[#dfbf7c]/60 transition-all duration-200 shadow-xl flex items-center justify-between gap-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#dfbf7c]"
 				>
-					<div class="flex items-center gap-3 min-w-0">
-						<div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-							<BookOpen className="w-5 h-5" />
+					<div class="flex items-center gap-3.5 min-w-0">
+						<div class="w-12 h-12 rounded-xl bg-[#dfbf7c]/15 text-[#dfbf7c] border border-[#dfbf7c]/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+							<BookOpen className="w-6 h-6" />
 						</div>
 						<div class="min-w-0">
-							<div class="font-bold text-white text-sm group-hover:text-amber-400 transition-colors flex items-center gap-1.5 truncate">
-								<span>How to Play</span>
-								<span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.2 rounded-full border border-amber-500/30 font-semibold">New</span>
+							<div class="font-bold text-[#f5ebd6] text-sm group-hover:text-[#dfbf7c] transition-colors flex items-center gap-2 truncate font-serif">
+								<span>Beginner Guide</span>
+								<span class="text-[10px] bg-[#dfbf7c]/20 text-[#dfbf7c] px-2 py-0.5 rounded-full border border-[#dfbf7c]/40 font-bold font-sans">Tutorial</span>
 							</div>
-							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
-								7-step visual beginner tutorial
+							<div class="text-xs text-[#9eb8aa] mt-1 truncate">
+								7-step visual beginner tutorial & winning hands
 							</div>
 						</div>
 					</div>
-					<ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-1 transition-all shrink-0" />
+					<ArrowRight className="w-5 h-5 text-[#6c8e7e] group-hover:text-[#dfbf7c] group-hover:translate-x-1 transition-all shrink-0" />
 				</a>
 
+				{/* Card 2: Yaku Encyclopedia */}
 				<a
 					href="/en/yaku"
-					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-emerald-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
+					class="group p-5 rounded-2xl bg-[#14372a]/90 hover:bg-[#194334] border border-[#26533f] hover:border-[#dfbf7c]/60 transition-all duration-200 shadow-xl flex items-center justify-between gap-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#dfbf7c]"
 				>
-					<div class="flex items-center gap-3 min-w-0">
-						<div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-							<Sparkles className="w-5 h-5" />
+					<div class="flex items-center gap-3.5 min-w-0">
+						<div class="w-12 h-12 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+							<Sparkles className="w-6 h-6" />
 						</div>
 						<div class="min-w-0">
-							<div class="font-bold text-white text-sm group-hover:text-emerald-400 transition-colors flex items-center gap-1.5 truncate">
-								<span>Yaku Guide</span>
-								<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-500/30 font-semibold">All 38</span>
+							<div class="font-bold text-[#f5ebd6] text-sm group-hover:text-[#dfbf7c] transition-colors flex items-center gap-2 truncate font-serif">
+								<span>All 38 Yaku Guide</span>
+								<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/40 font-bold font-sans">List</span>
 							</div>
-							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
-								Winning hands & conditions
+							<div class="text-xs text-[#9eb8aa] mt-1 truncate">
+								1 Han to Yakuman hand examples & requirements
 							</div>
 						</div>
 					</div>
-					<ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all shrink-0" />
+					<ArrowRight className="w-5 h-5 text-[#6c8e7e] group-hover:text-[#dfbf7c] group-hover:translate-x-1 transition-all shrink-0" />
 				</a>
 
+				{/* Card 3: Score Calculator */}
 				<a
 					href="/en/calculator"
-					class="group p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 hover:border-cyan-500/50 transition-all duration-200 shadow-xl flex items-center justify-between gap-3"
+					class="group p-5 rounded-2xl bg-[#14372a]/90 hover:bg-[#194334] border border-[#26533f] hover:border-[#dfbf7c]/60 transition-all duration-200 shadow-xl flex items-center justify-between gap-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#dfbf7c]"
 				>
-					<div class="flex items-center gap-3 min-w-0">
-						<div class="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-							<Calculator className="w-5 h-5" />
+					<div class="flex items-center gap-3.5 min-w-0">
+						<div class="w-12 h-12 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+							<Calculator className="w-6 h-6" />
 						</div>
 						<div class="min-w-0">
-							<div class="font-bold text-white text-sm group-hover:text-cyan-400 transition-colors flex items-center gap-1.5 truncate">
-								<span>Calculator</span>
-								<span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.2 rounded-full border border-cyan-500/30 font-semibold">Drills</span>
+							<div class="font-bold text-[#f5ebd6] text-sm group-hover:text-[#dfbf7c] transition-colors flex items-center gap-2 truncate font-serif">
+								<span>Score Trainer & Calculator</span>
+								<span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full border border-cyan-500/40 font-bold font-sans">Practice</span>
 							</div>
-							<div class="text-[11px] text-slate-400 mt-0.5 truncate">
-								Score simulation & Fu practice
+							<div class="text-xs text-[#9eb8aa] mt-1 truncate">
+								Interactive Fu, Han & score payment drills
 							</div>
 						</div>
 					</div>
-					<ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all shrink-0" />
+					<ArrowRight className="w-5 h-5 text-[#6c8e7e] group-hover:text-[#dfbf7c] group-hover:translate-x-1 transition-all shrink-0" />
 				</a>
 			</div>
 		</section>
 
-		<!-- Strategic Competitive Analysis & Features -->
-		<section id="comparison" class="space-y-8 pt-4">
-			<div class="border-b border-slate-800 pb-4">
-				<div class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-amber-500/10 text-amber-300 text-xs font-bold border border-amber-500/20 mb-2">
-					<Trophy className="w-3.5 h-3.5" />
-					{t('comparison.badge')}
+		<!-- AI Game Mode Selector & Character Setup Section -->
+		<section id="ai-game-launcher" class="scroll-mt-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+			<div class="text-center mb-8 space-y-2">
+				<div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#1b4333] border border-[#2b5e49] text-xs font-bold text-[#dfbf7c]">
+					<Bot className="w-3.5 h-3.5" />
+					<span>Single Player AI Match</span>
 				</div>
-				<h2 class="text-2xl font-bold text-white">
-					{t('comparison.title')}
+				<h2 class="text-2xl sm:text-4xl font-bold text-[#f5ebd6] font-serif">
+					Configure Game & Select Character
 				</h2>
-				<p class="text-sm text-slate-400 mt-1">
-					{t('comparison.desc')}
+				<p class="text-sm text-[#9eb8aa] max-w-xl mx-auto">
+					Choose your game length (Tonpuu/Hanchan), AI difficulty level, and your favorite avatar partner.
 				</p>
 			</div>
 
-			<!-- Comparison Matrix Cards -->
+			<div class="flex justify-center">
+				<GameModeSelector client:only="react" lang="en" targetUrl="/en/play" />
+			</div>
+		</section>
+
+		<!-- Strategic Competitive Advantages (Why choose our game) -->
+		<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+			<div class="border-b border-[#1f4a38] pb-6">
+				<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#dfbf7c]/15 text-[#dfbf7c] text-xs font-bold border border-[#dfbf7c]/30 mb-3">
+					<Trophy className="w-3.5 h-3.5" />
+					<span>Next-Gen Japanese Riichi Platform</span>
+				</div>
+				<h2 class="text-2xl sm:text-3xl font-extrabold text-[#f5ebd6] font-serif">
+					Engineered for Authentic, Friction-Free Mahjong
+				</h2>
+				<p class="text-sm text-[#9eb8aa] mt-2 max-w-3xl leading-relaxed">
+					We combined the classic appeal of instant no-registration web mahjong with ultra-modern 2026 engineering: crisp vector SVG tiles, zero distracting ads, human-like tactical AI, and instant multiplayer room sharing.
+				</p>
+			</div>
+
 			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-				<!-- Item 1: Display & Visuals -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-emerald-950 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold">
+				<!-- Item 1: Visuals & Responsiveness -->
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-[#dfbf7c] font-bold">
 						<Smartphone className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">{t('comparison.card1.title')}</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">1. Mobile Optimized & Vector Tiles</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300">
-							{t('comparison.card1.issue')}
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ Older Sites:</span> Fixed-width canvas tiles get blurry and illegible on modern Retina displays and mobile phones.
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							{t('comparison.card1.solution')}
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ Our Advantage:</span> 100% SVG vector rendering. Razor sharp on 4K monitors and responsive on both portrait and landscape mobile.
 						</div>
 					</div>
 				</div>
 
-				<!-- Item 2: Modern Clean Layout -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-blue-950 border border-blue-500/30 flex items-center justify-center text-blue-400 font-bold">
+				<!-- Item 2: Zero Ads & Immersion -->
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-cyan-300 font-bold">
 						<Shield className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">{t('comparison.card2.title')}</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">2. Zero Ads & Pure Immersion</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300">
-							{t('comparison.card2.issue')}
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ Older Sites:</span> Annoying flashing banner ads surround the game table, triggering accidental clicks.
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							{t('comparison.card2.solution')}
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ Our Advantage:</span> Clean, luxury green felt table with dark mode aesthetics. 100% focus on tactical gameplay.
 						</div>
 					</div>
 				</div>
 
-				<!-- Item 3: AI & Assistance -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-purple-950 border border-purple-500/30 flex items-center justify-center text-purple-400 font-bold">
+				<!-- Item 3: Smart AI -->
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-purple-300 font-bold">
 						<Cpu className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">{t('comparison.card3.title')}</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">3. Tactical Push / Fold AI</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300">
-							{t('comparison.card3.issue')}
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ Older Sites:</span> Predictable, robotic CPU play with unnatural defense and unrealistic hand choices.
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							{t('comparison.card3.solution')}
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ Our Advantage:</span> Powered by battle-tested Tenhou-style push/fold AI logic from friendly tutorial levels up to tactical master bots.
 						</div>
 					</div>
 				</div>
 
-				<!-- Item 4: Game Modes & Sanma -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-amber-950 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold">
+				<!-- Item 4: Instant Boot & PWA -->
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-amber-300 font-bold">
 						<Award className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">{t('comparison.card4.title')}</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">4. Zero-Second PWA Launch</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-slate-800/60 text-slate-300">
-							<span class="font-bold text-amber-300">{t('comparison.card4.issue')}</span>
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ Older Sites:</span> Heavy reloads on every visit and broken states when connection drops.
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							{t('comparison.card4.solution')}
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ Our Advantage:</span> Instant Astro static delivery and Service Worker caching. Launch offline or on commuter trains seamlessly.
 						</div>
 					</div>
 				</div>
 
-				<!-- Item 5: Analytics & Stats -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-cyan-950 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-bold">
+				<!-- Item 5: Game Replay & Analysis -->
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-blue-300 font-bold">
 						<BarChart3 className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">{t('comparison.card5.title')}</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">5. Game Log Replays & Stats</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300">
-							{t('comparison.card5.issue')}
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ Older Sites:</span> Clunky tables without turn-by-turn replay inspection or stat graphs.
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							{t('comparison.card5.solution')}
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ Our Advantage:</span> Real-time score transition charts, win/deal-in rates, and turn-by-turn replay review.
 						</div>
 					</div>
 				</div>
 
-				<!-- Item 6: Multiplayer & Friend Links -->
-				<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4 hover:border-emerald-500/40 transition-colors">
-					<div class="w-12 h-12 rounded-xl bg-rose-950 border border-rose-500/30 flex items-center justify-center text-rose-400 font-bold">
+				<!-- Item 6: URL Multiplayer Friends -->
+				<div class="bg-[#123326]/80 border border-[#24503d] rounded-2xl p-6 space-y-4 hover:border-[#dfbf7c]/40 transition-colors shadow-lg">
+					<div class="w-12 h-12 rounded-xl bg-[#1b4333] border border-[#2f654f] flex items-center justify-center text-rose-300 font-bold">
 						<Users className="w-6 h-6" />
 					</div>
-					<h3 class="text-lg font-bold text-white">{t('comparison.card6.title')}</h3>
+					<h3 class="text-lg font-bold text-[#f5ebd6] font-serif">6. Instant Room Link Sharing</h3>
 					<div class="space-y-2 text-xs">
-						<div class="p-2.5 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300">
-							{t('comparison.card6.issue')}
+						<div class="p-3 rounded-lg bg-red-950/30 border border-red-500/25 text-red-200">
+							<span class="font-bold">❌ Older Sites:</span> Single player CPU only, with no way to play with real friends.
 						</div>
-						<div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300">
-							{t('comparison.card6.solution')}
+						<div class="p-3 rounded-lg bg-[#1a4433] border border-[#2e6d51] text-[#dcebe1]">
+							<span class="font-bold text-[#dfbf7c]">✨ Our Advantage:</span> Share a quick room link or code via Discord/chat. Friends join instantly with AI bots filling any open seats.
 						</div>
 					</div>
 				</div>
 			</div>
 		</section>
 
-		<!-- Rules and Settings Overview -->
-		<section id="rules" class="bg-slate-900/40 border border-slate-800 rounded-2xl p-8 backdrop-blur-sm">
-			<h3 class="text-xl font-bold text-white mb-4">{t('rules.title')}</h3>
-			<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">{t('rules.matchType')}</div>
-					<div class="font-bold text-white mt-0.5">{t('rules.matchTypeVal')}</div>
-				</div>
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">{t('rules.playerType')}</div>
-					<div class="font-bold text-white mt-0.5">{t('rules.playerTypeVal')}</div>
-				</div>
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">{t('rules.redDora')}</div>
-					<div class="font-bold text-emerald-400 mt-0.5">{t('rules.redDoraVal')}</div>
-				</div>
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">{t('rules.kuitan')}</div>
-					<div class="font-bold text-emerald-400 mt-0.5">{t('rules.kuitanVal')}</div>
-				</div>
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">{t('rules.tobi')}</div>
-					<div class="font-bold text-white mt-0.5">{t('rules.tobiVal')}</div>
-				</div>
-				<div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700/60">
-					<div class="text-slate-400">{t('rules.cpuDifficulty')}</div>
-					<div class="font-bold text-purple-400 mt-0.5">{t('rules.cpuDifficultyVal')}</div>
+		<!-- Rules and Settings Overview Grid -->
+		<section id="rules" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+			<div class="bg-[#112f23]/90 border border-[#23543f] rounded-3xl p-6 sm:p-8 backdrop-blur-sm shadow-xl">
+				<h3 class="text-xl font-bold text-[#f5ebd6] font-serif mb-5 flex items-center gap-2">
+					<span>Supported Tournament & Competitive Rules</span>
+				</h3>
+				<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">Match Format</div>
+						<div class="font-bold text-[#f5ebd6] mt-1 text-sm">Tonpuu / Hanchan</div>
+					</div>
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">Player Count</div>
+						<div class="font-bold text-[#f5ebd6] mt-1 text-sm">4-Player / 3-Player</div>
+					</div>
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">Red Dora</div>
+						<div class="font-bold text-[#dfbf7c] mt-1 text-sm">Yes (3 tiles) / None</div>
+					</div>
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">Open Tanyao</div>
+						<div class="font-bold text-[#dfbf7c] mt-1 text-sm">Allowed (Ari) / None</div>
+					</div>
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">Bust (Tobi)</div>
+						<div class="font-bold text-[#f5ebd6] mt-1 text-sm">Active (Sub-zero ends)</div>
+					</div>
+					<div class="p-3.5 rounded-xl bg-[#173d2e] border border-[#2a614b]">
+						<div class="text-[#8fa89b]">AI Difficulty</div>
+						<div class="font-bold text-emerald-300 mt-1 text-sm">Tutorial / Normal / Master</div>
+					</div>
 				</div>
 			</div>
 		</section>
 	</main>
 
-	<!-- Footer -->
-	<footer class="border-t border-slate-800/80 bg-slate-950 py-10 text-center text-xs text-slate-500">
-		<div class="max-w-7xl mx-auto px-4 space-y-5">
-			<div class="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-slate-800/60 pb-6">
-				<div class="flex items-center gap-2 font-bold text-slate-300 text-sm">
-					<span>🀄 Mahjong Web</span>
-					<span>•</span>
-					<span>mahjong-game.com</span>
-				</div>
-				<LanguagePicker variant="full" />
-			</div>
-			<p class="max-w-2xl mx-auto">
-				{t('footer.desc')}
-			</p>
-			<div class="text-slate-600">
-				{t('footer.rights')}
-			</div>
-		</div>
-	</footer>
+	<!-- Site Footer -->
+	<SiteFooter lang="en" />
 </Layout>

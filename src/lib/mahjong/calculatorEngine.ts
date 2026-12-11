@@ -4,7 +4,7 @@ export type SeatWind = 0 | 1 | 2 | 3; // 0: 東, 1: 南, 2: 西, 3: 北
 export type RoundWind = 0 | 1; // 0: 東, 1: 南
 
 export interface OpenMeldInput {
-  type: 'chi' | 'pon' | 'ankan' | 'minkan';
+  type: 'chi' | 'pon' | 'ankan' | 'minkan' | 'kakan';
   tiles: string[]; // e.g. ['2m', '3m', '4m'] or ['7z', '7z', '7z']
 }
 
@@ -154,6 +154,10 @@ export function formatOpenMelds(melds: OpenMeldInput[]): string[] {
     if (m.type === 'minkan') {
       // Minkan notation, e.g. z2222-
       return `${s}${nums.join('')}-`;
+    }
+    if (m.type === 'kakan') {
+      // Kakan notation, e.g. z222=2
+      return `${s}${nums[0]}${nums[1]}${nums[2]}=${nums[3] || nums[0]}`;
     }
     return '';
   }).filter(Boolean);
@@ -750,7 +754,7 @@ export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
   },
   {
     id: 'q2',
-    title: '子の定番30符2翻のロンアガリ',
+    title: '門前ロン40符1翻の点数計算',
     difficulty: '初級',
     tiles: ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '5z', '5z', '5z', '2p', '2p'],
     winTile: '2p',
@@ -760,10 +764,10 @@ export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
     riichi: 0,
     doraIndicators: ['4s'],
     correctHan: 1,
-    correctFu: 30,
-    correctScore: 1000,
-    scoreDisplay: '1,000点',
-    explanation: '役は「役牌 白（1翻）」。符は副底20符＋白の明刻（中張牌なら2符、幺九・字牌は倍の4符）＋門前ロン加符10符＝34符 → 10符単位で切り上げて「40符」...と思いきや、白を鳴いていれば門前加符がなく30符。門前なら40符1翻（1,300点）となります！',
+    correctFu: 40,
+    correctScore: 1300,
+    scoreDisplay: '子 1,300点',
+    explanation: '役は「役牌 白（1翻）」。符は副底20符＋白の暗刻（字牌の暗刻は8符）＋門前ロン加符10符＝38符 → 10符単位で切り上げて「40符」。子の40符1翻は1,300点です。',
     options: {
       hanOptions: [1, 2, 3, 4],
       fuOptions: [20, 30, 40, 50],
@@ -796,8 +800,8 @@ export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
     id: 'q4',
     title: '暗刻が重なった高符（50符）の手',
     difficulty: '上級',
-    tiles: ['1m', '1m', '1m', '9s', '9s', '9s', '3p', '4p', '5p', '6p', '7p', '8p', '2z', '2z'],
-    winTile: '2z',
+    tiles: ['1m', '1m', '1m', '1z', '1z', '1z', '3p', '4p', '5p', '6p', '7p', '8p', '9s', '9s'],
+    winTile: '9s',
     winType: 'ron',
     seatWind: 0, // 親 (東家)
     roundWind: 0,
@@ -807,7 +811,7 @@ export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
     correctFu: 50,
     correctScore: 4800,
     scoreDisplay: '親 4,800点',
-    explanation: '役は「自風 東（1翻）」＋「場風 東（1翻）」＝連風牌2翻。符は副底20符＋一萬の暗刻8符＋九索の暗刻8符＋単騎待ち2符＋門前ロン10符＝48符 → 切り上げ「50符」！親の50符2翻は4,800点となります。',
+    explanation: '役は「自風 東（1翻）」＋「場風 東（1翻）」＝連風牌2翻。符は副底20符＋一萬の暗刻8符＋東の暗刻8符＋九索の単騎待ち2符＋門前ロン10符＝48符 → 切り上げ「50符」！親の50符2翻は4,800点となります。',
     options: {
       hanOptions: [1, 2, 3, 4],
       fuOptions: [30, 40, 50, 60],

@@ -3,12 +3,14 @@
  *
  * Tasks handled:
  * - Matchmaking queue managing 4-player rooms
- * - Endpoint accepts action: 'join' | 'poll' | 'cancel' | 'start_bots'
+ * - Endpoint accepts action: 'join' | 'poll' | 'cancel' | 'start_game' | 'start_bots' | 'add_bot' | 'remove_bot'
  * - Players choose game mode: 'tonpuu' (東風戦) or 'hanchan' (半荘戦)
  * - Once 4 tickets match, assigns role ('host' | 'guest'), roomCode, and seats (東・南・西・北)
- * - Auto-Bot Fallback: If fewer than 4 human players are in the queue after 15 seconds,
+ * - Quick Match: If fewer than 4 human players are in queue after 15 seconds,
  *   fills remaining seats with CPU bots and starts the match immediately.
- * - Private Room with Code (合言葉): Matches players with matching room codes.
+ * - Private Room: No countdown timer! The host controls when to start the game,
+ *   sees all 4 player seats/slots in real-time, can add/remove AI bots,
+ *   and starts the match whenever ready (filling any remaining open seats with bots).
  */
 
 export interface Ticket {
@@ -16,7 +18,7 @@ export interface Ticket {
   playerId: string;
   playerName: string;
   gameMode: 'tonpuu' | 'hanchan';
-  roomCode: string; // 'QUICK' or uppercase private code e.g. '7777'
+  roomCode: string; // 'QUICK' or uppercase private code e.g. 'ROYA'
   peerId: string;
   createdAt: number; // Date.now() timestamp
   status: 'waiting' | 'matched' | 'canceled';
@@ -54,6 +56,16 @@ export interface Room {
   players: PlayerAssignment[];
 }
 
+export interface RoomSlot {
+  seatIndex: number;
+  seatName: '東' | '南' | '西' | '北';
+  type: 'human' | 'bot' | 'empty';
+  playerName: string;
+  isHost?: boolean;
+  isMe?: boolean;
+  botDifficulty?: 'beginner' | 'normal' | 'advanced';
+}
+
 const SEATS: Array<'東' | '南' | '西' | '北'> = ['東', '南', '西', '北'];
 
 const BOT_TEMPLATES = [
@@ -83,8 +95,9 @@ const BOT_TEMPLATES = [
 // In-memory state maintained across requests in the worker isolate
 const tickets = new Map<string, Ticket>();
 const rooms = new Map<string, Room>();
+const privateRoomBots = new Map<string, number>(); // roomCode -> number of manually added bots (0..3)
 
-const BOT_TIMEOUT_MS = 15000; // 15 seconds auto-bot fallback
+const BOT_TIMEOUT_MS = 15000; // 15 seconds auto-bot fallback (Quick Match ONLY)
 
 /**
  * Periodically purge stale tickets and rooms older than 10 minutes
@@ -102,6 +115,19 @@ function cleanupStaleData() {
   for (const [id, room] of rooms.entries()) {
     if (now - room.createdAt > TEN_MINUTES) {
       rooms.delete(id);
+    }
+  }
+
+  // Cleanup room bot counts if room has no active waiting tickets
+  const activeRoomCodes = new Set<string>();
+  for (const ticket of tickets.values()) {
+    if (ticket.status === 'waiting' && ticket.roomCode && ticket.roomCode !== 'QUICK') {
+      activeRoomCodes.add(ticket.roomCode);
+    }
+  }
+  for (const code of privateRoomBots.keys()) {
+    if (!activeRoomCodes.has(code)) {
+      privateRoomBots.delete(code);
     }
   }
 }
@@ -146,9 +172,9 @@ function createRoomForTickets(matchedTickets: Ticket[]): Room {
     tickets.set(t.ticketId, t);
   }
 
-  // Fill remaining vacancies with CPU bots
+  // Fill remaining vacancies with CPU bots up to 4 players
   for (let i = matchedTickets.length; i < 4; i++) {
-    const botIdx = i - 1; // 0, 1, 2
+    const botIdx = (i - 1) % BOT_TEMPLATES.length;
     const botTemplate = BOT_TEMPLATES[botIdx] || BOT_TEMPLATES[0];
     const botAssignment: PlayerAssignment = {
       seatIndex: i,
@@ -175,16 +201,70 @@ function createRoomForTickets(matchedTickets: Ticket[]): Room {
   return room;
 }
 
+function getQueueKey(roomCode: string, gameMode: string): string {
+  if (roomCode && roomCode !== 'QUICK') {
+    return `ROOM:${roomCode.trim().toUpperCase()}`;
+  }
+  return `QUICK:${gameMode}`;
+}
+
 /**
- * Checks the queue for a given roomCode and gameMode.
- * Matches immediately if 4 tickets are waiting, or if any ticket has reached the 15-second timeout.
+ * Builds the 4 visual seat slots for private rooms.
+ */
+function buildRoomSlots(roomCode: string, currentTicketId: string, waitingTickets: Ticket[]): RoomSlot[] {
+  const slots: RoomSlot[] = [];
+  const numBots = Math.min(privateRoomBots.get(roomCode) || 0, Math.max(0, 4 - waitingTickets.length));
+
+  for (let i = 0; i < 4; i++) {
+    const seatName = SEATS[i];
+    if (i < waitingTickets.length) {
+      const t = waitingTickets[i];
+      slots.push({
+        seatIndex: i,
+        seatName,
+        type: 'human',
+        playerName: t.playerName || `プレイヤー ${i + 1}`,
+        isHost: i === 0,
+        isMe: t.ticketId === currentTicketId,
+      });
+    } else if (i < waitingTickets.length + numBots) {
+      const botIdx = (i - 1) % BOT_TEMPLATES.length;
+      const bot = BOT_TEMPLATES[botIdx] || BOT_TEMPLATES[0];
+      slots.push({
+        seatIndex: i,
+        seatName,
+        type: 'bot',
+        playerName: bot.name,
+        botDifficulty: bot.difficulty,
+      });
+    } else {
+      slots.push({
+        seatIndex: i,
+        seatName,
+        type: 'empty',
+        playerName: '',
+      });
+    }
+  }
+
+  return slots;
+}
+
+/**
+ * Checks the queue for quick match.
+ * Private rooms NEVER auto-match on timeout; host explicitly starts the game.
  */
 function tryMatchQueue(queueKey: string): Room | null {
+  // Private rooms are controlled by the host, never auto-matched on timer
+  if (queueKey.startsWith('ROOM:')) {
+    return null;
+  }
+
   const waitingTickets: Ticket[] = [];
 
   for (const t of tickets.values()) {
     if (t.status === 'waiting') {
-      const key = `${t.roomCode}:${t.gameMode}`;
+      const key = getQueueKey(t.roomCode, t.gameMode);
       if (key === queueKey) {
         waitingTickets.push(t);
       }
@@ -202,11 +282,10 @@ function tryMatchQueue(queueKey: string): Room | null {
     return createRoomForTickets(group);
   }
 
-  // Check 15-second Auto-Bot Fallback timeout
+  // Check 15-second Auto-Bot Fallback timeout (Quick Match only)
   const oldestTicket = waitingTickets[0];
   const waitDuration = Date.now() - oldestTicket.createdAt;
   if (waitDuration >= BOT_TIMEOUT_MS) {
-    // Fill remaining seats with CPU bots and launch immediately
     return createRoomForTickets(waitingTickets);
   }
 
@@ -255,9 +334,33 @@ export async function handleMatchmake(payload: Record<string, any>): Promise<Rec
 
     tickets.set(ticketId, ticket);
 
-    const queueKey = `${rawRoomCode}:${gameMode}`;
-    const matchedRoom = tryMatchQueue(queueKey);
+    const isPrivate = rawRoomCode !== 'QUICK';
+    const queueKey = getQueueKey(rawRoomCode, gameMode);
 
+    if (isPrivate) {
+      const waitingTickets = Array.from(tickets.values())
+        .filter((t) => t.status === 'waiting' && getQueueKey(t.roomCode, t.gameMode) === queueKey)
+        .sort((a, b) => a.createdAt - b.createdAt);
+
+      const isHost = waitingTickets[0]?.ticketId === ticketId;
+      const numBots = privateRoomBots.get(rawRoomCode) || 0;
+      const roomSlots = buildRoomSlots(rawRoomCode, ticketId, waitingTickets);
+
+      return {
+        status: 'queued',
+        ticketId,
+        roomCode: rawRoomCode,
+        gameMode,
+        queuedSeconds: 0,
+        playerCount: waitingTickets.length + numBots,
+        maxPlayers: 4,
+        isHost,
+        roomSlots,
+      };
+    }
+
+    // Quick match
+    const matchedRoom = tryMatchQueue(queueKey);
     if (matchedRoom) {
       const myAssignment = matchedRoom.players.find((p) => p.ticketId === ticketId);
       return {
@@ -275,9 +378,8 @@ export async function handleMatchmake(payload: Record<string, any>): Promise<Rec
       };
     }
 
-    // Still queued
     const currentQueueCount = Array.from(tickets.values()).filter(
-      (t) => t.status === 'waiting' && `${t.roomCode}:${t.gameMode}` === queueKey
+      (t) => t.status === 'waiting' && getQueueKey(t.roomCode, t.gameMode) === queueKey
     ).length;
 
     return {
@@ -323,31 +425,38 @@ export async function handleMatchmake(payload: Record<string, any>): Promise<Rec
       return { status: 'canceled', ticketId };
     }
 
-    // Try matching if 15 seconds elapsed or 4 players present
-    const queueKey = `${ticket.roomCode}:${ticket.gameMode}`;
-    const matchedRoom = tryMatchQueue(queueKey);
+    const queueKey = getQueueKey(ticket.roomCode, ticket.gameMode);
+    const isPrivate = ticket.roomCode && ticket.roomCode !== 'QUICK';
 
-    if (matchedRoom) {
-      const updatedTicket = tickets.get(ticketId);
-      return {
-        status: 'matched',
-        ticketId,
-        roomId: matchedRoom.roomId,
-        roomCode: matchedRoom.roomCode,
-        gameMode: matchedRoom.gameMode,
-        role: updatedTicket?.role || 'guest',
-        seatIndex: updatedTicket?.seatIndex ?? 0,
-        seatName: updatedTicket?.seatName ?? '東',
-        hostPeerId: matchedRoom.hostPeerId,
-        isBotFilled: matchedRoom.isBotFilled,
-        players: matchedRoom.players,
-      };
+    if (!isPrivate) {
+      // Quick Match checks 15s timeout or 4 players
+      const matchedRoom = tryMatchQueue(queueKey);
+      if (matchedRoom) {
+        const updatedTicket = tickets.get(ticketId);
+        return {
+          status: 'matched',
+          ticketId,
+          roomId: matchedRoom.roomId,
+          roomCode: matchedRoom.roomCode,
+          gameMode: matchedRoom.gameMode,
+          role: updatedTicket?.role || 'guest',
+          seatIndex: updatedTicket?.seatIndex ?? 0,
+          seatName: updatedTicket?.seatName ?? '東',
+          hostPeerId: matchedRoom.hostPeerId,
+          isBotFilled: matchedRoom.isBotFilled,
+          players: matchedRoom.players,
+        };
+      }
     }
 
+    const waitingTickets = Array.from(tickets.values())
+      .filter((t) => t.status === 'waiting' && getQueueKey(t.roomCode, t.gameMode) === queueKey)
+      .sort((a, b) => a.createdAt - b.createdAt);
+
     const queuedSeconds = Math.floor((Date.now() - ticket.createdAt) / 1000);
-    const currentQueueCount = Array.from(tickets.values()).filter(
-      (t) => t.status === 'waiting' && `${t.roomCode}:${t.gameMode}` === queueKey
-    ).length;
+    const numBots = isPrivate ? (privateRoomBots.get(ticket.roomCode) || 0) : 0;
+    const isHost = isPrivate && waitingTickets[0]?.ticketId === ticketId;
+    const roomSlots = isPrivate ? buildRoomSlots(ticket.roomCode, ticketId, waitingTickets) : undefined;
 
     return {
       status: 'queued',
@@ -355,8 +464,10 @@ export async function handleMatchmake(payload: Record<string, any>): Promise<Rec
       roomCode: ticket.roomCode,
       gameMode: ticket.gameMode,
       queuedSeconds,
-      playerCount: currentQueueCount,
+      playerCount: waitingTickets.length + numBots,
       maxPlayers: 4,
+      isHost,
+      roomSlots,
     };
   }
 
@@ -367,21 +478,116 @@ export async function handleMatchmake(payload: Record<string, any>): Promise<Rec
     if (ticket) {
       ticket.status = 'canceled';
       tickets.set(ticketId, ticket);
+      if (ticket.roomCode && ticket.roomCode !== 'QUICK') {
+        const remaining = Array.from(tickets.values()).filter(
+          (t) => t.status === 'waiting' && t.roomCode === ticket.roomCode
+        );
+        if (remaining.length === 0) {
+          privateRoomBots.delete(ticket.roomCode);
+        }
+      }
     }
     return { status: 'canceled', ticketId };
   }
 
-  // 4. MANUAL FORCE START WITH BOTS (FOR PRIVATE ROOM HOST)
-  if (action === 'start_bots') {
+  // 4. ADD BOT TO PRIVATE ROOM (HOST ONLY)
+  if (action === 'add_bot') {
+    const ticketId = String(payload.ticketId || '');
+    const ticket = tickets.get(ticketId);
+    if (!ticket || ticket.status !== 'waiting') {
+      return { status: 'error', message: 'Ticket not found or not waiting' };
+    }
+
+    const roomCode = ticket.roomCode;
+    if (!roomCode || roomCode === 'QUICK') {
+      return { status: 'error', message: 'Bot controls are only available in private rooms' };
+    }
+
+    const queueKey = getQueueKey(roomCode, ticket.gameMode);
+    const waiting = Array.from(tickets.values())
+      .filter((t) => t.status === 'waiting' && getQueueKey(t.roomCode, t.gameMode) === queueKey)
+      .sort((a, b) => a.createdAt - b.createdAt);
+
+    const isHost = waiting[0]?.ticketId === ticketId;
+    if (!isHost) {
+      return { status: 'error', message: 'Only the room host can add bots' };
+    }
+
+    const currentBots = privateRoomBots.get(roomCode) || 0;
+    const maxBotsAllowed = Math.max(0, 4 - waiting.length);
+    if (currentBots < maxBotsAllowed) {
+      privateRoomBots.set(roomCode, currentBots + 1);
+    }
+
+    const roomSlots = buildRoomSlots(roomCode, ticketId, waiting);
+    return {
+      status: 'queued',
+      ticketId,
+      roomCode,
+      gameMode: ticket.gameMode,
+      isHost: true,
+      roomSlots,
+      playerCount: waiting.length + (privateRoomBots.get(roomCode) || 0),
+      maxPlayers: 4,
+    };
+  }
+
+  // 5. REMOVE BOT FROM PRIVATE ROOM (HOST ONLY)
+  if (action === 'remove_bot') {
+    const ticketId = String(payload.ticketId || '');
+    const ticket = tickets.get(ticketId);
+    if (!ticket || ticket.status !== 'waiting') {
+      return { status: 'error', message: 'Ticket not found or not waiting' };
+    }
+
+    const roomCode = ticket.roomCode;
+    if (!roomCode || roomCode === 'QUICK') {
+      return { status: 'error', message: 'Bot controls are only available in private rooms' };
+    }
+
+    const queueKey = getQueueKey(roomCode, ticket.gameMode);
+    const waiting = Array.from(tickets.values())
+      .filter((t) => t.status === 'waiting' && getQueueKey(t.roomCode, t.gameMode) === queueKey)
+      .sort((a, b) => a.createdAt - b.createdAt);
+
+    const isHost = waiting[0]?.ticketId === ticketId;
+    if (!isHost) {
+      return { status: 'error', message: 'Only the room host can remove bots' };
+    }
+
+    const currentBots = privateRoomBots.get(roomCode) || 0;
+    if (currentBots > 0) {
+      privateRoomBots.set(roomCode, currentBots - 1);
+    }
+
+    const roomSlots = buildRoomSlots(roomCode, ticketId, waiting);
+    return {
+      status: 'queued',
+      ticketId,
+      roomCode,
+      gameMode: ticket.gameMode,
+      isHost: true,
+      roomSlots,
+      playerCount: waiting.length + (privateRoomBots.get(roomCode) || 0),
+      maxPlayers: 4,
+    };
+  }
+
+  // 6. START GAME (MANUAL START BY HOST FOR PRIVATE ROOM)
+  if (action === 'start_game' || action === 'start_bots') {
     const ticketId = String(payload.ticketId || '');
     const ticket = tickets.get(ticketId);
     if (ticket && ticket.status === 'waiting') {
-      const queueKey = `${ticket.roomCode}:${ticket.gameMode}`;
-      const waiting = Array.from(tickets.values()).filter(
-        (t) => t.status === 'waiting' && `${t.roomCode}:${t.gameMode}` === queueKey
-      );
+      const queueKey = getQueueKey(ticket.roomCode, ticket.gameMode);
+      const waiting = Array.from(tickets.values())
+        .filter((t) => t.status === 'waiting' && getQueueKey(t.roomCode, t.gameMode) === queueKey)
+        .sort((a, b) => a.createdAt - b.createdAt);
+
       if (waiting.length > 0) {
         const room = createRoomForTickets(waiting);
+        if (ticket.roomCode && ticket.roomCode !== 'QUICK') {
+          privateRoomBots.delete(ticket.roomCode);
+        }
         const myAssignment = room.players.find((p) => p.ticketId === ticketId);
         return {
           status: 'matched',
@@ -398,7 +604,7 @@ export async function handleMatchmake(payload: Record<string, any>): Promise<Rec
         };
       }
     }
-    return { status: 'error', message: 'Unable to start room with bots' };
+    return { status: 'error', message: 'Unable to start game' };
   }
 
   return { status: 'error', message: `Unknown action: ${action}` };

@@ -36,8 +36,8 @@ import {
 
 const SEAT_NAMES: SeatName[] = ['東', '南', '西', '北'];
 
-// Uma presets (+15, +5, -5, -15)
-const UMA_PRESET = [15, 5, -5, -15];
+// Uma presets (+20, +10, -10, -20) matching STANDARD_RULE_CONFIG
+const UMA_PRESET = [20, 10, -10, -20];
 // Oka preset (+20 for 1st place)
 const OKA_PRESET = [20, 0, 0, 0];
 
@@ -48,6 +48,7 @@ export interface AgariModalProps {
   players: PlayerInfo[];
   scores: number[];
   isGameOver?: boolean;
+  isMultiplayerGuest?: boolean;
   onNextRound: () => void;
   onRestartGame: () => void;
   lang?: MahjongLang;
@@ -168,6 +169,7 @@ export const AgariModal: React.FC<AgariModalProps> = ({
   players,
   scores,
   isGameOver = false,
+  isMultiplayerGuest = false,
   onNextRound,
   onRestartGame,
   lang: propLang,
@@ -180,6 +182,14 @@ export const AgariModal: React.FC<AgariModalProps> = ({
   const [activeTab, setActiveTab] = useState<'round' | 'standings'>(() => {
     return isGameOver && !roundResult ? 'standings' : 'round';
   });
+
+  useEffect(() => {
+    if (isGameOver && !roundResult) {
+      setActiveTab('standings');
+    } else if (roundResult) {
+      setActiveTab('round');
+    }
+  }, [isGameOver, roundResult]);
 
   // Animated scores during transfer
   const initialScores = roundResult?.initialScores || scores;
@@ -238,7 +248,7 @@ export const AgariModal: React.FC<AgariModalProps> = ({
           setActiveTab('standings');
         } else if (activeTab === 'standings') {
           onRestartGame();
-        } else {
+        } else if (!isMultiplayerGuest) {
           onNextRound();
         }
       }
@@ -369,7 +379,19 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                               ? 'Ron Win'
                               : 'Tsumo Win'
                             : isRyukyoku
-                            ? 'Exhaustive Draw'
+                            ? roundResult.name === '九種九牌'
+                              ? 'Nine Terminals Draw'
+                              : roundResult.name === '四風連打'
+                              ? 'Four Winds Draw'
+                              : roundResult.name === '四開槓'
+                              ? 'Four Kans Draw'
+                              : roundResult.name === '三家和'
+                              ? 'Triple Ron Draw'
+                              : roundResult.name === '四家立直'
+                              ? 'Four Riichi Draw'
+                              : roundResult.name === '流し満貫'
+                              ? 'Nagashi Mangan'
+                              : 'Exhaustive Draw'
                             : roundResult.name
                           : roundResult.name}
                       </h2>
@@ -421,7 +443,7 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                                 ? '・ Non-Dealer'
                                 : '・子'}
                             </span>
-                            {winnerSeat === 0 && (
+                            {(winnerPlayer?.isHuman ?? winnerSeat === 0) && (
                               <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                                 {isEn ? 'YOU' : 'あなた'}
                               </span>
@@ -457,8 +479,22 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                           </span>
                         </div>
                         <div className="text-xs font-mono text-slate-300 font-bold">
-                          {roundResult.han} {isEn ? 'Han' : '翻'} {roundResult.fu} {isEn ? 'Fu' : '符'}
-                          {levelTitleInfo.title ? `【${levelTitleInfo.title}】` : ''}
+                          {roundResult.damanguan ? (
+                            <span>
+                              {roundResult.damanguan > 1
+                                ? isEn
+                                  ? `${roundResult.damanguan}× Yakuman`
+                                  : `${roundResult.damanguan}倍役満`
+                                : isEn
+                                ? 'Yakuman'
+                                : '役満'}
+                            </span>
+                          ) : (
+                            <>
+                              {roundResult.han} {isEn ? 'Han' : '翻'} {roundResult.fu} {isEn ? 'Fu' : '符'}
+                              {levelTitleInfo.title ? `【${levelTitleInfo.title}】` : ''}
+                            </>
+                          )}
                         </div>
                         <div className="text-[11px] text-amber-300/80 font-medium">
                           {getPaymentBreakdown(roundResult, round, isEn)}
@@ -592,7 +628,15 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                               {formatYakuName(y.name, lang)}
                             </span>
                             <span className="font-mono font-bold text-amber-400 ml-2 shrink-0">
-                              {y.han} {isEn ? 'Han' : '翻'}
+                              {String(y.han) === '**'
+                                ? isEn
+                                  ? '2× Yakuman'
+                                  : '2倍役満'
+                                : String(y.han) === '*'
+                                ? isEn
+                                  ? 'Yakuman'
+                                  : '役満'
+                                : `${y.han} ${isEn ? 'Han' : '翻'}`}
                             </span>
                           </div>
                         ))}
@@ -610,10 +654,32 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                   {/* Ryukyoku Status Banner */}
                   <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border border-teal-500/30 text-center space-y-1">
                     <div className="text-lg font-black text-teal-300">
-                      {isEn ? 'Exhaustive Draw (Ryukyoku)' : (roundResult.name || '荒牌平局 (流局)')}
+                      {isEn
+                        ? roundResult.name === '九種九牌'
+                          ? 'Nine Terminals Abortive Draw'
+                          : roundResult.name === '四風連打'
+                          ? 'Four Winds Abortive Draw'
+                          : roundResult.name === '四開槓'
+                          ? 'Four Kans Abortive Draw'
+                          : roundResult.name === '三家和'
+                          ? 'Triple Ron Abortive Draw'
+                          : roundResult.name === '四家立直'
+                          ? 'Four Riichi Abortive Draw'
+                          : roundResult.name === '流し満貫'
+                          ? 'Nagashi Mangan'
+                          : 'Exhaustive Draw (Ryukyoku)'
+                        : roundResult.name || '荒牌平局 (流局)'}
                     </div>
                     <div className="text-xs text-slate-400">
-                      {isEn
+                      {['九種九牌', '四風連打', '四開槓', '三家和', '四家立直'].includes(roundResult.name || '')
+                        ? isEn
+                          ? 'Abortive draw — round restarts with 1 extra Honba'
+                          : '途中流局のため、積み棒（本場）が1増えて親が連荘します'
+                        : roundResult.name === '流し満貫'
+                        ? isEn
+                          ? 'Nagashi Mangan bonus settled'
+                          : '流し満貫の点数が精算されました'
+                        : isEn
                         ? '3,000 pts Noten penalty distributed among players'
                         : '場に3,000点のノーテン罰符が精算されます'}
                     </div>
@@ -647,7 +713,7 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                                 <span className="text-sm font-bold text-white">
                                   {formatPlayerDisplayName(p.name, lang)}
                                 </span>
-                                {seatIdx === 0 && (
+                                {p.isHuman && (
                                   <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                                     {isEn ? 'YOU' : 'あなた'}
                                   </span>
@@ -781,6 +847,11 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                     {isEn ? 'Game Over: View Final Standings' : '対局終了：最終結果発表を見る'}
                     <ChevronRight className="w-4 h-4" />
                   </button>
+                ) : isMultiplayerGuest ? (
+                  <div className="w-full py-3.5 rounded-2xl bg-slate-800/80 border border-slate-700 text-slate-300 font-bold text-sm flex items-center justify-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                    {isEn ? 'Waiting for host to proceed to next round...' : 'ホストが次局へ進むのを待っています...'}
+                  </div>
                 ) : (
                   <button
                     onClick={onNextRound}
@@ -832,18 +903,22 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                   const rankings: FinalPlayerRanking[] =
                     finalResult?.rankings ||
                     scores
-                      .map((sc, seat) => ({
-                        seat,
-                        score: sc,
-                        name:
-                          seat === 0
-                            ? isEn
-                              ? 'YOU'
-                              : 'あなた'
-                            : players[seat]?.name || `CPU ${formatSeatName(SEAT_NAMES[seat], lang)}`,
-                        isHuman: seat === 0,
-                        avatar: players[seat]?.avatar,
-                      }))
+                      .map((sc, seat) => {
+                        const pInfo = players[seat];
+                        return {
+                          seat,
+                          score: sc,
+                          name:
+                            pInfo?.name ||
+                            (seat === 0
+                              ? isEn
+                                ? 'YOU'
+                                : 'あなた'
+                              : `CPU ${formatSeatName(SEAT_NAMES[seat], lang)}`),
+                          isHuman: pInfo?.isHuman ?? seat === 0,
+                          avatar: pInfo?.avatar,
+                        };
+                      })
                       .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.seat - b.seat))
                       .map((p, idx) => {
                         const rank = idx + 1;
