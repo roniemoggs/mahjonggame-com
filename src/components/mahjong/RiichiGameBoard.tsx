@@ -194,9 +194,10 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
   const [multiplayerState, setMultiplayerState] = useState<MahjongGameState | null>(null);
   const [multiplayerStatus, setMultiplayerStatus] = useState<MultiplayerSessionStatus>('connecting');
   const [isOnlineLobbyOpen, setIsOnlineLobbyOpen] = useState<boolean>(false);
-  const [lobbyInitialTab, setLobbyInitialTab] = useState<'quick' | 'private'>('quick');
+  const [lobbyInitialTab, setLobbyInitialTab] = useState<'quick' | 'create' | 'join' | 'private'>('quick');
   const [lobbyInitialRoomCode, setLobbyInitialRoomCode] = useState<string>('');
   const [showChiPicker, setShowChiPicker] = useState<boolean>(false);
+  const [showPengPicker, setShowPengPicker] = useState<boolean>(false);
   const [showGangPicker, setShowGangPicker] = useState<boolean>(false);
 
   useEffect(() => {
@@ -227,10 +228,13 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
       const onlineParam = search.get('online');
       if (roomParam) {
         setLobbyInitialRoomCode(roomParam.trim().toUpperCase());
-        setLobbyInitialTab('private');
+        setLobbyInitialTab('join');
         setIsOnlineLobbyOpen(true);
-      } else if (onlineParam === 'private') {
-        setLobbyInitialTab('private');
+      } else if (onlineParam === 'join') {
+        setLobbyInitialTab('join');
+        setIsOnlineLobbyOpen(true);
+      } else if (onlineParam === 'private' || onlineParam === 'create') {
+        setLobbyInitialTab('create');
         setIsOnlineLobbyOpen(true);
       } else if (onlineParam === 'quick') {
         setLobbyInitialTab('quick');
@@ -238,6 +242,17 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
       }
     }
   }, []);
+
+  const handleCloseOnlineLobby = () => {
+    if (typeof window !== 'undefined') {
+      const search = new URLSearchParams(window.location.search);
+      if (search.has('online') || search.has('room')) {
+        window.location.href = isEn ? '/en' : '/';
+        return;
+      }
+    }
+    setIsOnlineLobbyOpen(false);
+  };
 
   // Setup characters: Player (seat 0) + 3 opponents (seats 1, 2, 3)
   const playerChar = useMemo(() => getCharacter(selectedCharId), [selectedCharId]);
@@ -285,6 +300,7 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
     declareKyuushuu: localDeclareKyuushuu,
     startNewGame: localStartNewGame,
     nextRound: localNextRound,
+    stopGame: localStopGame,
     togglePause: localTogglePause,
     setSpeedMode,
   } = useMahjongGame({
@@ -294,6 +310,8 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
     playerNames: allSeatChars.map((c, i) =>
       i === 0 ? (isEn ? 'You' : 'あなた') : c.name[lang] || c.name.ja
     ),
+    playerStyles: allSeatChars.map((c) => c.playStyle),
+    playerAvatars: allSeatChars.map((c) => c.avatar),
   });
 
   const round = isMultiplayer ? multiplayerState.round : localRound;
@@ -312,13 +330,13 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
   const finalResult = isMultiplayer ? multiplayerState.finalResult : localFinalResult;
   const lastDiscard = isMultiplayer ? multiplayerState.lastDiscard : localLastDiscard;
 
-  const discard = (tile: string) => {
-    if (isMultiplayer && onlineSession) onlineSession.discard(tile);
-    else localDiscard(tile);
+  const discard = (tile: string, isTsumogiri = false) => {
+    if (isMultiplayer && onlineSession) onlineSession.discard(tile, isTsumogiri);
+    else localDiscard(tile, isTsumogiri);
   };
-  const declareRiichi = (tile: string) => {
-    if (isMultiplayer && onlineSession) onlineSession.declareRiichi(tile);
-    else localDeclareRiichi(tile);
+  const declareRiichi = (tile: string, isTsumogiri = false) => {
+    if (isMultiplayer && onlineSession) onlineSession.declareRiichi(tile, isTsumogiri);
+    else localDeclareRiichi(tile, isTsumogiri);
   };
   const declareTsumo = () => {
     if (isMultiplayer && onlineSession) onlineSession.declareTsumo();
@@ -342,6 +360,7 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
   };
   const passAction = () => {
     setShowChiPicker(false);
+    setShowPengPicker(false);
     setShowGangPicker(false);
     if (isMultiplayer && onlineSession) onlineSession.passAction();
     else localPassAction();
@@ -384,6 +403,8 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
         playerNames: allSeatChars.map((c, i) =>
           i === 0 ? (isEn ? 'You' : 'あなた') : c.name[lang] || c.name.ja
         ),
+        playerStyles: allSeatChars.map((c) => c.playStyle),
+        playerAvatars: allSeatChars.map((c) => c.avatar),
       });
     }
   }, [isMultiplayer, viewMode, gameStatus, selectedLength, selectedDifficulty, turnDelayMs, allSeatChars, lang, isEn, startNewGame]);
@@ -407,6 +428,9 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
     if (!availableActions.chi || availableActions.chi.length <= 1) {
       setShowChiPicker(false);
     }
+    if (!availableActions.peng || availableActions.peng.length <= 1) {
+      setShowPengPicker(false);
+    }
     if (!availableActions.gang || availableActions.gang.length <= 1) {
       setShowGangPicker(false);
     }
@@ -418,12 +442,14 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
       return;
     }
 
+    const isTsumogiri = Boolean(drawnTile && index === standingTiles.length);
+
     if (isRiichiMode) {
       if (!availableActions.riichi.discardTiles.includes(tile)) {
         return;
       }
       soundManager.playTileClick();
-      declareRiichi(tile);
+      declareRiichi(tile, isTsumogiri);
       setIsRiichiMode(false);
       setSelectedTileIndex(null);
       return;
@@ -440,8 +466,7 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
 
     if (selectedTileIndex === index) {
       // Discard tile on second click
-      discard(tile);
-      soundManager.playTileDiscard();
+      discard(tile, isTsumogiri);
       setSelectedTileIndex(null);
     } else {
       // First click raises the tile
@@ -469,6 +494,8 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
       playerNames: allSeatChars.map((c, i) =>
         i === 0 ? (isEn ? 'You' : 'あなた') : c.name[lang] || c.name.ja
       ),
+      playerStyles: allSeatChars.map((c) => c.playStyle),
+      playerAvatars: allSeatChars.map((c) => c.avatar),
     });
   };
 
@@ -478,6 +505,7 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
       onlineSession.leave();
       setOnlineSession(null);
     }
+    localStopGame();
     if (viewMode === 'playing') {
       gameStartedRef.current = false;
       setViewMode('setup');
@@ -516,7 +544,7 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
     if (isMultiplayer && onlineSession) {
       return onlineSession.myMenfeng;
     }
-    const idx = players.findIndex((p) => p.isHuman);
+    const idx = players.findIndex((p) => p.isLocal ?? p.isHuman);
     return idx >= 0 ? idx : 0;
   }, [isMultiplayer, onlineSession, players]);
   const rightSeat = (bottomSeat + 1) % 4;
@@ -542,7 +570,13 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
 
   const getSeatAvatar = (seatIdx: number) => {
     const pInfo = players[seatIdx];
+    if (pInfo?.image) return pInfo.image;
     const pid = pInfo?.id ?? seatIdx;
+    if (isMultiplayer && onlineSession) {
+      const mp = onlineSession.players.find((x) => x.seatIndex === pid);
+      if (mp?.image) return mp.image;
+      if (mp?.avatarId) return `/characters/${mp.avatarId}/idle.webp`;
+    }
     return allSeatChars[pid]?.avatar || playerChar.avatar;
   };
 
@@ -559,8 +593,9 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
   // Render Setup Lobby Screen if in setup mode
   if (viewMode === 'setup') {
     return (
-      <div className="min-h-screen bg-[#070809] text-[#ecefe9] flex flex-col items-center justify-center p-4 sm:p-8 font-['Zen_Maru_Gothic',-apple-system,sans-serif]">
-        <div className="w-full max-w-[640px] bg-[#0d1412]/95 border border-[#d4af6a]/30 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-md">
+      <div className="min-h-screen bg-gradient-to-b from-[#143529]/80 via-[#0e2b20]/90 to-[#0a2119] text-[#ecefe9] flex flex-col items-center justify-center p-4 sm:p-8 font-['Zen_Maru_Gothic',-apple-system,sans-serif]">
+        {!isOnlineLobbyOpen && (
+          <div className="w-full max-w-[640px] bg-[#0d1412]/95 border border-[#d4af6a]/30 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-md">
           {/* Mode Switch Tabs: Play vs AI or Play Online / with Friends */}
           <div className="flex items-center gap-2 mb-6 p-1 rounded-2xl bg-black/40 border border-white/10">
             <button
@@ -717,13 +752,15 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
             </button>
           </div>
         </div>
+        )}
 
         {/* Online Multiplayer Lobby Modal */}
         <OnlineLobbyModal
           isOpen={isOnlineLobbyOpen}
           initialTab={lobbyInitialTab}
           initialRoomCode={lobbyInitialRoomCode}
-          onClose={() => setIsOnlineLobbyOpen(false)}
+          characterId={selectedCharId}
+          onClose={handleCloseOnlineLobby}
           onStartMultiplayer={(session) => {
             setOnlineSession(session);
             setIsOnlineLobbyOpen(false);
@@ -934,7 +971,7 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
             className="absolute flex flex-col items-center gap-2 pointer-events-auto"
             style={{ left: '835.5px', top: '695px', transform: 'translateX(-50%)', minWidth: '472px', zIndex: 2000 }}
           >
-            {/* Multi-option Chi / Kan picker */}
+            {/* Multi-option Chi / Pon / Kan picker */}
             {showChiPicker && availableActions.chi.length > 1 && (
               <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#0e1211]/95 border border-emerald-500/40 shadow-2xl">
                 {availableActions.chi.map((opt) => (
@@ -947,6 +984,24 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
                       soundManager.playCall();
                     }}
                     className="px-3 py-1 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold font-mono cursor-pointer transition-all"
+                  >
+                    {opt.tiles.join(' ')}
+                  </button>
+                ))}
+              </div>
+            )}
+            {showPengPicker && availableActions.peng.length > 1 && (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#0e1211]/95 border border-cyan-500/40 shadow-2xl">
+                {availableActions.peng.map((opt) => (
+                  <button
+                    key={opt.meld}
+                    type="button"
+                    onClick={() => {
+                      callPeng(opt.meld);
+                      setShowPengPicker(false);
+                      soundManager.playCall();
+                    }}
+                    className="px-3 py-1 rounded-xl bg-cyan-600/80 hover:bg-cyan-500 text-white text-xs font-bold font-mono cursor-pointer transition-all"
                   >
                     {opt.tiles.join(' ')}
                   </button>
@@ -997,6 +1052,7 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
                       soundManager.playCall();
                     } else {
                       setShowChiPicker((prev) => !prev);
+                      setShowPengPicker(false);
                       setShowGangPicker(false);
                     }
                   }}
@@ -1012,12 +1068,19 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    callPeng(availableActions.peng[0].meld);
-                    soundManager.playCall();
+                    if (availableActions.peng.length === 1) {
+                      callPeng(availableActions.peng[0].meld);
+                      soundManager.playCall();
+                    } else {
+                      setShowPengPicker((prev) => !prev);
+                      setShowChiPicker(false);
+                      setShowGangPicker(false);
+                    }
                   }}
                   className="px-6 py-2 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-black font-serif text-[17px] tracking-wider shadow-lg hover:brightness-110 transition-all cursor-pointer"
                 >
                   {isEn ? 'Pon' : 'ポン'}
+                  {availableActions.peng.length > 1 ? ` (${availableActions.peng.length})` : ''}
                 </button>
               )}
 
@@ -1032,6 +1095,7 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
                     } else {
                       setShowGangPicker((prev) => !prev);
                       setShowChiPicker(false);
+                      setShowPengPicker(false);
                     }
                   }}
                   className="px-6 py-2 rounded-full bg-gradient-to-r from-indigo-600 to-purple-500 text-white font-black font-serif text-[17px] tracking-wider shadow-lg hover:brightness-110 transition-all cursor-pointer"
@@ -1746,11 +1810,12 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
           <MeldVertical
             melds={melds[rightSeat]}
             owner={rightSeat}
-            x={1319}
+            x={1288}
             anchorY={168}
             grow="down"
             orient={270}
             scale={0.75}
+            tiltDeg={-6}
           />
         )}
 
@@ -1758,11 +1823,12 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
           <MeldVertical
             melds={melds[leftSeat]}
             owner={leftSeat}
-            x={295}
-            anchorY={758}
+            x={317}
+            anchorY={692}
             grow="up"
             orient={90}
             scale={0.75}
+            tiltDeg={6}
           />
         )}
 
@@ -1777,29 +1843,35 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
           <span>{isEn ? 'Back to lobby' : 'ロビーへ戻る'}</span>
         </button>
 
-        {/* Room Info Pill for Multiplayer */}
+        {/* Room / Online Match Info Pill for Multiplayer */}
         {isMultiplayer && (
           <div
             className="absolute h-[40px] px-4 rounded-full bg-emerald-950/90 border border-emerald-500/50 shadow-[0_4px_16px_rgba(16,185,129,0.25)] text-emerald-300 flex items-center gap-2 text-[14px] font-bold"
             style={{ left: '190px', top: '22px' }}
           >
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-            <span>
-              {isEn ? 'Room:' : '部屋:'} <strong className="text-white font-mono">{onlineSession?.roomCode}</strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== 'undefined' && onlineSession?.roomCode) {
-                  const url = `${window.location.origin}${isEn ? '/en/play' : '/play'}?room=${encodeURIComponent(onlineSession.roomCode)}`;
-                  navigator.clipboard?.writeText(url);
-                }
-              }}
-              className="ml-1 p-1 hover:text-white transition-colors cursor-pointer"
-              title={isEn ? 'Copy invite link' : '招待リンクをコピー'}
-            >
-              <Share2 className="w-3.5 h-3.5" />
-            </button>
+            {onlineSession?.isQuickMatch ? (
+              <span>{isEn ? 'Online Match' : 'オンライン対戦'}</span>
+            ) : (
+              <>
+                <span>
+                  {isEn ? 'Room:' : '部屋:'} <strong className="text-white font-mono">{onlineSession?.roomCode}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined' && onlineSession?.roomCode) {
+                      const url = `${window.location.origin}${isEn ? '/en/play' : '/play'}?room=${encodeURIComponent(onlineSession.roomCode)}`;
+                      navigator.clipboard?.writeText(url);
+                    }
+                  }}
+                  className="ml-1 p-1 hover:text-white transition-colors cursor-pointer"
+                  title={isEn ? 'Copy invite link' : '招待リンクをコピー'}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                </button>
+              </>
+            )}
           </div>
         )}
 
@@ -1944,6 +2016,8 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
                     playerNames: allSeatChars.map((c, i) =>
                       i === 0 ? (isEn ? 'You' : 'あなた') : c.name[lang] || c.name.ja
                     ),
+                    playerStyles: allSeatChars.map((c) => c.playStyle),
+                    playerAvatars: allSeatChars.map((c) => c.avatar),
                   });
                   setShowSettingsModal(false);
                 }}
@@ -2001,6 +2075,8 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
               playerNames: allSeatChars.map((c, i) =>
                 i === 0 ? (isEn ? 'You' : 'あなた') : c.name[lang] || c.name.ja
               ),
+              playerStyles: allSeatChars.map((c) => c.playStyle),
+              playerAvatars: allSeatChars.map((c) => c.avatar),
             });
           }}
           lang={lang}
@@ -2012,7 +2088,8 @@ export const RiichiGameBoard: React.FC<RiichiGameBoardProps> = ({
         isOpen={isOnlineLobbyOpen}
         initialTab={lobbyInitialTab}
         initialRoomCode={lobbyInitialRoomCode}
-        onClose={() => setIsOnlineLobbyOpen(false)}
+        characterId={selectedCharId}
+        onClose={handleCloseOnlineLobby}
         onStartMultiplayer={(session) => {
           setOnlineSession(session);
           setIsOnlineLobbyOpen(false);

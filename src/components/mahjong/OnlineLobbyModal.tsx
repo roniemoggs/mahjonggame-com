@@ -16,8 +16,11 @@ import {
   Share2,
   ShieldCheck,
   Radio,
+  PlusCircle,
+  LogIn,
 } from 'lucide-react';
 import { soundManager } from '../../lib/mahjong/sound';
+import { CHARACTERS } from '../../lib/mahjong/characters';
 import {
   createHostMultiplayerSession,
   createGuestMultiplayerSession,
@@ -36,13 +39,22 @@ import {
   type MahjongLang,
 } from '../../lib/mahjong/i18n';
 
+type LobbyTab = 'quick' | 'create' | 'join';
+
+function normalizeLobbyTab(tab?: string): LobbyTab {
+  if (tab === 'join') return 'join';
+  if (tab === 'create' || tab === 'private') return 'create';
+  return 'quick';
+}
+
 interface OnlineLobbyModalProps {
   isOpen: boolean;
   onClose: () => void;
   onStartMultiplayer: (session: PeerMultiplayerSession) => void;
   lang?: MahjongLang;
-  initialTab?: 'quick' | 'private';
+  initialTab?: LobbyTab | 'private';
   initialRoomCode?: string;
+  characterId?: string;
 }
 
 const SEAT_ORDER: SeatName[] = ['東', '南', '西', '北'];
@@ -56,6 +68,13 @@ function generateRandomRoomCode(): string {
   return res;
 }
 
+function extractRoomCode(raw: string): string {
+  const trimmed = raw.trim();
+  const match = trimmed.match(/[?&]room=([^&#\s]+)/i);
+  const candidate = match ? decodeURIComponent(match[1]) : trimmed;
+  return candidate.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10);
+}
+
 export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
   isOpen,
   onClose,
@@ -63,12 +82,13 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
   lang: propLang,
   initialTab,
   initialRoomCode,
+  characterId = 'ren',
 }) => {
   const mahjongContext = useMahjongLanguage();
   const lang: MahjongLang = propLang || mahjongContext.lang || 'ja';
   const isEn = lang === 'en';
 
-  const [tab, setTab] = useState<'quick' | 'private'>(initialTab || 'quick');
+  const [tab, setTab] = useState<LobbyTab>(() => normalizeLobbyTab(initialTab));
   const [playerName, setPlayerName] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       return (
@@ -78,16 +98,24 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
     }
     return isEn ? 'Player' : 'プレイヤー';
   });
+  const [selectedAvatarId, setSelectedAvatarId] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('mahjong_avatar') || characterId || 'ren';
+    }
+    return characterId || 'ren';
+  });
   const [gameMode, setGameMode] = useState<'tonpuu' | 'hanchan'>('tonpuu');
-  const [privateRoomCode, setPrivateRoomCode] = useState<string>(() => {
+  const [createRoomCode, setCreateRoomCode] = useState<string>(() => generateRandomRoomCode());
+  const [joinRoomCode, setJoinRoomCode] = useState<string>(() => {
     if (initialRoomCode) return initialRoomCode.trim().toUpperCase();
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const roomParam = params.get('room');
       if (roomParam) return roomParam.trim().toUpperCase();
     }
-    return generateRandomRoomCode();
+    return '';
   });
+  const privateRoomCode = tab === 'create' ? createRoomCode : joinRoomCode;
   const [isInvited, setIsInvited] = useState<boolean>(() => {
     if (initialRoomCode) return true;
     if (typeof window !== 'undefined') {
@@ -113,19 +141,20 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const matchSuccessTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPlayerCountRef = useRef<number>(1);
   const peerIdRef = useRef<string>(`peer_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`);
 
   // React to prop changes
   useEffect(() => {
     if (initialTab) {
-      setTab(initialTab);
+      setTab(normalizeLobbyTab(initialTab));
     }
   }, [initialTab]);
 
   useEffect(() => {
     if (initialRoomCode) {
-      setPrivateRoomCode(initialRoomCode.trim().toUpperCase());
-      setTab('private');
+      setJoinRoomCode(initialRoomCode.trim().toUpperCase());
+      setTab('join');
       setIsInvited(true);
     }
   }, [initialRoomCode]);
@@ -137,8 +166,8 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
       const roomParam = params.get('room');
       const modeParam = params.get('mode');
       if (roomParam) {
-        setPrivateRoomCode(roomParam.trim().toUpperCase());
-        setTab('private');
+        setJoinRoomCode(roomParam.trim().toUpperCase());
+        setTab('join');
         setIsInvited(true);
       }
       if (modeParam === 'hanchan' || modeParam === 'tonpuu') {
@@ -180,6 +209,14 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
     }
   };
 
+  const handleAvatarSelect = (id: string) => {
+    soundManager.playTileClick();
+    setSelectedAvatarId(id);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('mahjong_avatar', id);
+    }
+  };
+
   // 1. START MATCHMAKING (QUICK OR PRIVATE)
   const handleStartMatchmaking = async (customRoomCode?: string) => {
     soundManager.playTileClick();
@@ -187,8 +224,15 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
     setMatchingState('queuing');
     setQueuedSeconds(0);
     setPlayerCount(1);
+    lastPlayerCountRef.current = 1;
+    peerIdRef.current = `peer_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
-    const effectiveRoomCode = customRoomCode !== undefined ? customRoomCode : (tab === 'private' ? privateRoomCode.trim().toUpperCase() : undefined);
+    const effectiveRoomCode =
+      customRoomCode !== undefined
+        ? customRoomCode
+        : tab !== 'quick'
+        ? privateRoomCode.trim().toUpperCase()
+        : undefined;
 
     try {
       const res = await fetch('/api/mahjong-matchmake', {
@@ -198,6 +242,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
           action: 'join',
           playerId: peerIdRef.current,
           playerName: playerName.trim() || 'プレイヤー',
+          avatarId: selectedAvatarId,
           gameMode,
           roomCode: effectiveRoomCode,
           peerId: peerIdRef.current,
@@ -219,7 +264,12 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
 
       if (data.status === 'queued' && data.ticketId) {
         setTicketId(data.ticketId);
-        setPlayerCount(data.playerCount || 1);
+        const initialCount = data.playerCount || 1;
+        setPlayerCount(initialCount);
+        lastPlayerCountRef.current = initialCount;
+        if (data.gameMode === 'tonpuu' || data.gameMode === 'hanchan') {
+          setGameMode(data.gameMode);
+        }
         if (typeof data.isHost === 'boolean') {
           setIsHost(data.isHost);
         }
@@ -245,7 +295,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
       }, 1000);
     }
 
-    // 1.5-second polling interval
+    // 1.2-second polling interval for responsive player-join updates
     pollTimerRef.current = setInterval(async () => {
       try {
         const res = await fetch(
@@ -258,7 +308,14 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
           handleMatchSuccess(data);
         } else if (data.status === 'queued') {
           if (data.playerCount) {
+            if (data.playerCount > lastPlayerCountRef.current) {
+              soundManager.playTileClick();
+            }
+            lastPlayerCountRef.current = data.playerCount;
             setPlayerCount(data.playerCount);
+          }
+          if (data.gameMode === 'tonpuu' || data.gameMode === 'hanchan') {
+            setGameMode(data.gameMode);
           }
           if (typeof data.queuedSeconds === 'number') {
             setQueuedSeconds(data.queuedSeconds);
@@ -276,7 +333,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
       } catch (err) {
         console.warn('Matchmaking poll warning:', err);
       }
-    }, 1500);
+    }, 1200);
   };
 
   // 3. CANCEL MATCHMAKING
@@ -302,7 +359,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
   };
 
   // 4. PRIVATE ROOM BOT & START CONTROLS (HOST ONLY)
-  const handleAddBot = async () => {
+  const handleAddBot = async (seatIndex?: number) => {
     if (!ticketId) return;
     soundManager.playTileClick();
     try {
@@ -312,6 +369,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
         body: JSON.stringify({
           action: 'add_bot',
           ticketId,
+          ...(typeof seatIndex === 'number' ? { seatIndex } : {}),
         }),
       });
       const data: MatchmakeResponse = await res.json();
@@ -329,7 +387,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
     }
   };
 
-  const handleRemoveBot = async () => {
+  const handleRemoveBot = async (seatIndex?: number) => {
     if (!ticketId) return;
     soundManager.playTileClick();
     try {
@@ -339,6 +397,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
         body: JSON.stringify({
           action: 'remove_bot',
           ticketId,
+          ...(typeof seatIndex === 'number' ? { seatIndex } : {}),
         }),
       });
       const data: MatchmakeResponse = await res.json();
@@ -393,12 +452,16 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
       setMatchingState('connecting');
       try {
         let session: PeerMultiplayerSession;
+        const isQuick = Boolean(data.isQuickMatch || tab === 'quick');
         if (data.role === 'host') {
           session = await createHostMultiplayerSession({
             roomCode: data.roomCode || 'ROOM',
             players: data.players || [],
             gameMode: data.gameMode || 'tonpuu',
             hostPeerId: data.hostPeerId || peerIdRef.current,
+            mySeatIndex: data.seatIndex,
+            isQuickMatch: isQuick,
+            seatNodes: data.seatNodes,
           });
         } else {
           session = await createGuestMultiplayerSession({
@@ -408,6 +471,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
             ticketId: data.ticketId || '',
             players: data.players || [],
             gameMode: data.gameMode || 'tonpuu',
+            isQuickMatch: isQuick,
           });
         }
 
@@ -417,13 +481,18 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
       } catch (err: any) {
         console.error('Peer connection setup error:', err);
         setMatchingState('error');
-        setErrorMessage('WebRTC P2P接続の初期化に失敗しました。再試行してください。');
+        const detail = err?.message ? ` (${err.message})` : '';
+        setErrorMessage(
+          isEn
+            ? `Failed to initialize connection. Please try again.${detail}`
+            : `接続の初期化に失敗しました。再試行してください。${detail}`
+        );
       }
     }, 2200);
   };
 
   const copyRoomCode = () => {
-    if (tab === 'private' && privateRoomCode) {
+    if (tab !== 'quick' && privateRoomCode) {
       soundManager.playTileClick();
       navigator.clipboard?.writeText(privateRoomCode);
       setCopiedCode(true);
@@ -471,27 +540,27 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-xl rounded-3xl bg-slate-950 border border-slate-800 shadow-2xl shadow-emerald-950/30 overflow-hidden font-sans text-slate-100 flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-[#071913]/75 backdrop-blur-md animate-fadeIn">
+      <div className="relative w-full max-w-xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl bg-[#0c231b]/95 border border-[#dfbf7c]/30 shadow-2xl shadow-black/70 overflow-hidden font-sans text-[#e6efe9] flex flex-col">
         {/* Glow Header Accent */}
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600" />
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#b8924a] via-[#ebd497] to-[#b8924a] z-10" />
 
         {/* Modal Header */}
-        <div className="px-6 pt-6 pb-4 border-b border-slate-800/80 flex items-center justify-between">
+        <div className="px-5 sm:px-6 pt-6 pb-4 border-b border-[#dfbf7c]/15 bg-[#091c15]/60 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-600 to-emerald-800 flex items-center justify-center text-white shadow-lg shadow-emerald-950/50">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#d4af6a] via-[#ebd497] to-[#b8924a] flex items-center justify-center text-[#17140b] shadow-lg shadow-black/40 border border-[#fff4d1]/40">
               <Swords className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-black text-lg text-white tracking-wide">
+                <h3 className="font-black text-lg text-[#f4eee0] font-['Zen_Maru_Gothic',serif] tracking-wide">
                   {isEn ? 'Online Multiplayer (4-Player)' : 'オンライン対戦（4人麻雀）'}
                 </h3>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[10px] font-bold text-emerald-300">
+                <span className="px-2 py-0.5 rounded-full bg-[#dfbf7c]/15 border border-[#dfbf7c]/40 text-[10px] font-bold text-[#ebd497]">
                   P2P WebRTC
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-[#a8b3a8] mt-0.5">
                 {isEn
                   ? 'No registration needed · Real-time 4-player cyber mahjong engine'
                   : '登録不要・電脳麻将エンジンによるリアルタイム4人ネット対局'}
@@ -504,37 +573,37 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
               handleCancelMatchmaking();
               onClose();
             }}
-            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/15 hover:bg-white/[0.12] hover:border-[#dfbf7c]/40 text-[#a8b3a8] hover:text-[#f4eee0] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-6">
+        <div className="p-5 sm:p-6 space-y-6 overflow-y-auto flex-1 min-h-0">
           {/* =================================================================
               VIEW 1: QUEUING VIEW (PRIVATE ROOM LOBBY vs QUICK MATCH RADAR)
               ================================================================= */}
           {matchingState === 'queuing' ? (
-            tab === 'private' ? (
+            tab !== 'quick' ? (
               /* =============================================================
                  PRIVATE ROOM LOBBY (HOST CONTROLS, 4 SEAT SLOTS, BOT OPTIONS)
                  ============================================================= */
               <div className="py-2 flex flex-col space-y-5">
                 {/* Room Info Header */}
-                <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg shadow-black/40">
+                <div className="p-4 rounded-2xl bg-[#091c15]/80 border border-[#dfbf7c]/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg shadow-black/40">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                      <span className="text-[11px] font-bold text-[#a8b3a8] uppercase tracking-wider">
                         {isEn ? 'Private Room' : 'ルーム対局'}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-500/30">
+                      <span className="px-2 py-0.5 rounded-full bg-[#dfbf7c]/15 text-[#ebd497] text-[10px] font-bold border border-[#dfbf7c]/35">
                         {gameMode === 'tonpuu' ? (isEn ? 'East Round' : '東風戦') : (isEn ? 'Full Match' : '半荘戦')}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-400">{isEn ? 'Room Code:' : '部屋コード:'}</span>
-                      <span className="text-xl font-black text-white font-mono tracking-widest px-2.5 py-0.5 rounded-lg bg-slate-950 border border-slate-800 text-emerald-400">
+                      <span className="text-xs text-[#a8b3a8]">{isEn ? 'Room Code:' : '部屋コード:'}</span>
+                      <span className="text-xl font-black font-mono tracking-widest px-2.5 py-0.5 rounded-lg bg-[#071510] border border-[#dfbf7c]/30 text-[#ebd497]">
                         {privateRoomCode}
                       </span>
                     </div>
@@ -544,7 +613,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                     <button
                       type="button"
                       onClick={copyInviteLink}
-                      className="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 hover:text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shadow-sm"
+                      className="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-[#dfbf7c]/15 hover:bg-[#dfbf7c]/25 border border-[#dfbf7c]/40 text-[#ebd497] hover:text-[#f4eee0] text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shadow-sm"
                     >
                       {copiedCode ? (
                         <>
@@ -564,17 +633,17 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                 {/* Section Title & Seat Counter */}
                 <div className="flex items-center justify-between px-1">
                   <div className="flex items-center gap-2">
-                    <Users className="w-4 h-4 text-emerald-400" />
-                    <span className="text-xs font-bold text-slate-200">
+                    <Users className="w-4 h-4 text-[#dfbf7c]" />
+                    <span className="text-xs font-bold text-[#f4eee0]">
                       {isEn ? 'Player Seats' : '参加メンバー・座席'}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[11px] font-mono font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[#e6efe9] text-[11px] font-mono font-bold">
                       {roomSlots.filter((s) => s.type !== 'empty').length || playerCount}/4
                     </span>
                   </div>
 
                   {isHost && (
-                    <span className="text-[11px] text-emerald-400 font-medium">
+                    <span className="text-[11px] text-[#dfbf7c] font-medium">
                       {isEn ? 'You are Host' : 'あなたが卓主（ホスト）です'}
                     </span>
                   )}
@@ -601,11 +670,11 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                         className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
                           slot.type === 'human'
                             ? isCurrentMe
-                              ? 'bg-emerald-950/40 border-emerald-500/50 shadow-md ring-1 ring-emerald-400/30'
-                              : 'bg-slate-900/80 border-slate-700/80'
+                              ? 'bg-[#dfbf7c]/15 border-[#dfbf7c] shadow-[0_0_15px_rgba(223,191,124,0.2)] ring-1 ring-[#dfbf7c]/40'
+                              : 'bg-white/[0.04] border-white/15'
                             : slot.type === 'bot'
-                            ? 'bg-purple-950/30 border-purple-500/40'
-                            : 'bg-slate-950/40 border-dashed border-slate-800 text-slate-500'
+                            ? 'bg-[#1a4938]/40 border-emerald-500/35'
+                            : 'bg-[#081913]/50 border-dashed border-white/10 text-[#a8b3a8]'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -613,10 +682,10 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                           <div
                             className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-sm shrink-0 shadow-inner ${
                               slot.type === 'human'
-                                ? 'bg-emerald-900/50 border border-emerald-500/40 text-emerald-300'
+                                ? 'bg-[#dfbf7c]/20 border border-[#dfbf7c]/45 text-[#ebd497]'
                                 : slot.type === 'bot'
-                                ? 'bg-purple-900/50 border border-purple-500/40 text-purple-300'
-                                : 'bg-slate-900 border border-slate-800 text-slate-600'
+                                ? 'bg-emerald-900/50 border border-emerald-500/40 text-emerald-300'
+                                : 'bg-white/[0.04] border border-white/10 text-[#a8b3a8]/60'
                             }`}
                           >
                             {formatSeatName(slot.seatName, lang)}
@@ -625,7 +694,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                           {/* Slot Details */}
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-bold text-sm text-white truncate max-w-[130px]">
+                              <span className="font-bold text-sm text-[#f4eee0] truncate max-w-[130px]">
                                 {slot.type === 'empty'
                                   ? isEn
                                     ? 'Open Seat'
@@ -633,30 +702,30 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                                   : slot.playerName}
                               </span>
                               {slot.isHost && (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[9px] font-bold text-amber-300">
+                                <span className="px-1.5 py-0.5 rounded bg-[#dfbf7c]/20 border border-[#dfbf7c]/45 text-[9px] font-bold text-[#ebd497]">
                                   {isEn ? 'Host' : 'ホスト'}
                                 </span>
                               )}
                               {isCurrentMe && (
-                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-[9px] font-bold text-emerald-300">
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[9px] font-bold text-emerald-300">
                                   {isEn ? 'You' : 'あなた'}
                                 </span>
                               )}
                             </div>
 
-                            <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
+                            <div className="text-[11px] text-[#a8b3a8] mt-0.5 flex items-center gap-1.5">
                               {slot.type === 'human' ? (
                                 <span className="flex items-center gap-1 text-emerald-400 font-medium">
                                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                                   {isEn ? 'Ready' : '待機中'}
                                 </span>
                               ) : slot.type === 'bot' ? (
-                                <span className="flex items-center gap-1 text-purple-300 font-medium">
-                                  <Bot className="w-3 h-3 text-purple-400" />
+                                <span className="flex items-center gap-1 text-emerald-300 font-medium">
+                                  <Bot className="w-3 h-3 text-emerald-400" />
                                   {isEn ? 'AI Bot' : 'AIボット'}
                                 </span>
                               ) : (
-                                <span className="text-slate-500">
+                                <span className="text-[#a8b3a8]/70">
                                   {isEn ? 'Waiting for player...' : '参加者を待っています...'}
                                 </span>
                               )}
@@ -669,8 +738,8 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                           {slot.type === 'empty' && isHost && (
                             <button
                               type="button"
-                              onClick={handleAddBot}
-                              className="px-2.5 py-1.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 text-purple-300 hover:text-white text-xs font-bold transition-all flex items-center gap-1 cursor-pointer active:scale-95"
+                              onClick={() => handleAddBot(slot.seatIndex)}
+                              className="px-2.5 py-1.5 rounded-xl bg-[#1a4938]/60 hover:bg-[#1a4938] border border-emerald-500/35 text-emerald-200 hover:text-white text-xs font-bold transition-all flex items-center gap-1 cursor-pointer active:scale-95"
                               title={isEn ? 'Add AI Bot to this seat' : 'この席にAIボットを追加'}
                             >
                               <Bot className="w-3.5 h-3.5" />
@@ -680,8 +749,8 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                           {slot.type === 'bot' && isHost && (
                             <button
                               type="button"
-                              onClick={handleRemoveBot}
-                              className="w-7 h-7 rounded-lg bg-slate-900 hover:bg-red-950/60 border border-slate-700 hover:border-red-500/50 text-slate-400 hover:text-red-300 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                              onClick={() => handleRemoveBot(slot.seatIndex)}
+                              className="w-7 h-7 rounded-lg bg-white/[0.04] hover:bg-red-950/60 border border-white/15 hover:border-red-500/50 text-[#a8b3a8] hover:text-red-300 flex items-center justify-center transition-all cursor-pointer active:scale-95"
                               title={isEn ? 'Remove AI Bot' : 'AIボットを解除'}
                             >
                               <X className="w-3.5 h-3.5" />
@@ -701,7 +770,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                         <button
                           type="button"
                           onClick={handleStartPrivateGame}
-                          className="w-full sm:flex-1 py-3 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm shadow-lg shadow-emerald-950/60 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                          className="w-full sm:flex-1 py-3 px-5 rounded-2xl bg-gradient-to-r from-[#d4af6a] via-[#e9cf92] to-[#d4af6a] hover:from-[#e9cf92] hover:to-[#d4af6a] text-[#17140b] font-black text-sm shadow-[0_8px_25px_rgba(212,175,106,0.3)] hover:shadow-[0_12px_30px_rgba(212,175,106,0.45)] border border-[#fff4d1]/40 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
                         >
                           <Play className="w-4 h-4 fill-current" />
                           <span>
@@ -718,8 +787,8 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                         {roomSlots.filter((s) => s.type !== 'empty').length < 4 && (
                           <button
                             type="button"
-                            onClick={handleAddBot}
-                            className="w-full sm:w-auto py-3 px-4 rounded-2xl bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 text-purple-200 hover:text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
+                            onClick={() => handleAddBot()}
+                            className="w-full sm:w-auto py-3 px-4 rounded-2xl bg-[#1a4938]/60 hover:bg-[#1a4938] border border-emerald-500/35 text-emerald-200 hover:text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
                           >
                             <Bot className="w-4 h-4" />
                             <span>{isEn ? '+ Add Bot' : '+ AIボットを追加'}</span>
@@ -728,7 +797,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                       </div>
 
                       <div className="flex items-center justify-between px-1">
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-[#a8b3a8]">
                           {isEn
                             ? 'Host controls: Start the game whenever ready.'
                             : 'ホスト権限: 友達が揃うか、残りをAIで埋めていつでも開始できます。'}
@@ -736,23 +805,23 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                         <button
                           type="button"
                           onClick={handleCancelMatchmaking}
-                          className="text-[11px] text-slate-400 hover:text-red-300 hover:underline cursor-pointer transition-colors"
+                          className="text-[11px] text-[#a8b3a8] hover:text-red-300 hover:underline cursor-pointer transition-colors"
                         >
                           {isEn ? 'Cancel Room' : 'ルームを解散する'}
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="p-4 rounded-2xl bg-[#091c15]/70 border border-[#dfbf7c]/20 flex flex-col sm:flex-row items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-300">
-                          <RotateCw className="w-4 h-4 animate-spin text-emerald-400" />
+                        <div className="w-8 h-8 rounded-xl bg-[#dfbf7c]/15 border border-[#dfbf7c]/35 flex items-center justify-center text-[#ebd497]">
+                          <RotateCw className="w-4 h-4 animate-spin text-[#dfbf7c]" />
                         </div>
                         <div>
-                          <div className="text-xs font-bold text-white">
+                          <div className="text-xs font-bold text-[#f4eee0]">
                             {isEn ? 'Waiting for Host...' : 'ホストの対局開始を待っています...'}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-[#a8b3a8]">
                             {isEn
                               ? 'The room host will start the match once everyone is ready.'
                               : 'ホスト（卓主）が対局開始ボタンを押すとゲームが始まります。'}
@@ -763,7 +832,7 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                       <button
                         type="button"
                         onClick={handleCancelMatchmaking}
-                        className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold transition-all cursor-pointer"
+                        className="w-full sm:w-auto px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[#e6efe9] hover:text-white text-xs font-bold transition-all cursor-pointer"
                       >
                         {isEn ? 'Leave Room' : 'ルームを退出'}
                       </button>
@@ -773,57 +842,124 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
               </div>
             ) : (
               /* =============================================================
-                 QUICK MATCH RADAR VIEW (AUTOMATIC QUEUE WITH 15S BOT FALLBACK)
+                 QUICK MATCH RADAR VIEW (ORGANIC LIVE MATCHMAKING)
                  ============================================================= */
-              <div className="py-8 flex flex-col items-center justify-center text-center space-y-6">
+              <div className="py-4 flex flex-col items-center justify-center text-center space-y-5">
                 {/* Animated Radar Pulse Visual */}
-                <div className="relative w-28 h-28 flex items-center justify-center">
-                  <div className="absolute inset-0 rounded-full border-2 border-emerald-500/20 animate-ping" />
-                  <div className="absolute inset-2 rounded-full border border-teal-500/40 animate-pulse" />
-                  <div className="absolute inset-6 rounded-full bg-gradient-to-tr from-emerald-900/60 to-teal-900/40 border border-emerald-400/40 flex items-center justify-center shadow-lg shadow-emerald-900/40">
-                    <Radio className="w-8 h-8 text-emerald-300 animate-spin" />
+                <div className="relative w-24 h-24 flex items-center justify-center">
+                  <div className="absolute inset-0 rounded-full border-2 border-[#dfbf7c]/25 animate-ping" />
+                  <div className="absolute inset-2 rounded-full border border-[#dfbf7c]/40 animate-pulse" />
+                  <div className="absolute inset-5 rounded-full bg-gradient-to-tr from-[#113327] to-[#1a4938] border border-[#dfbf7c]/50 flex items-center justify-center shadow-lg shadow-black/50">
+                    <Radio className="w-7 h-7 text-[#ebd497] animate-spin" />
                   </div>
                 </div>
 
                 {/* Status Text & Player Count */}
-                <div className="space-y-2">
-                  <div className="text-sm font-black text-emerald-400 uppercase tracking-widest flex items-center justify-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <div className="space-y-2 w-full">
+                  <div className="text-xs font-black text-[#dfbf7c] uppercase tracking-widest flex items-center justify-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#dfbf7c] animate-ping" />
                     {isEn ? 'Matchmaking' : 'マッチング中'}
                   </div>
 
-                  <div className="text-2xl font-black text-white">
-                    {isEn ? 'Searching for players... ' : '対戦相手を探しています... '}
-                    <span className="text-emerald-300 font-mono">
-                      {playerCount}/4 {isEn ? 'Players' : '人'}
+                  <div className="text-xl sm:text-2xl font-black text-[#f4eee0] font-['Zen_Maru_Gothic',serif]">
+                    {isEn ? 'Finding players... ' : 'プレイヤーを探しています... '}
+                    <span className="text-[#ebd497] font-mono">
+                      {playerCount}/4
                     </span>
                   </div>
 
-                  {/* 15-second countdown & progress */}
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs font-mono text-slate-300">
-                    <Clock className="w-3.5 h-3.5 text-amber-400" />
-                    {isEn ? 'Wait Time:' : '待機時間:'}{' '}
-                    <strong className="text-white">{queuedSeconds}s</strong> / 15s
+                  {/* Elapsed Wait Time */}
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#091c15] border border-[#dfbf7c]/25 text-xs font-mono text-[#e6efe9]">
+                    <Clock className="w-3.5 h-3.5 text-[#dfbf7c]" />
+                    {isEn ? 'Wait Time:' : '経過時間:'}{' '}
+                    <strong className="text-[#f4eee0]">{queuedSeconds}s</strong>
                   </div>
                 </div>
 
-                {/* Auto-Bot Notice Banner */}
-                <div className="max-w-md p-3 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 text-left text-xs text-emerald-200/90 leading-relaxed flex items-start gap-2.5">
-                  <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold text-white">
-                      {isEn ? 'Auto AI Bot Fill:' : '自動AIボット参戦機能:'}
-                    </span>{' '}
-                    {isEn
-                      ? 'If 4 players are not found within 15 seconds, intelligent AI bots (Novice, Mid, Expert) will automatically join open seats so the game starts immediately.'
-                      : '15秒経過しても4人に満たない場合は、不足席に電脳麻将AI（初級・中級・上級）が自動参戦し、待たずにすぐ対局が始まります。'}
-                  </div>
+                {/* Live 4-Seat Table Lobby Cards */}
+                <div className="grid grid-cols-2 gap-2.5 w-full text-left">
+                  {(roomSlots.length === 4
+                    ? roomSlots
+                    : SEAT_ORDER.map((seatName, i) => ({
+                        seatIndex: i,
+                        seatName,
+                        type: i === 0 ? ('human' as const) : ('empty' as const),
+                        playerName: i === 0 ? playerName : '',
+                        image: `/characters/${selectedAvatarId}/idle.webp`,
+                        isMe: i === 0,
+                      }))
+                  ).map((slot, idx) => {
+                    const isFilled = slot.type !== 'empty';
+                    return (
+                      <div
+                        key={idx}
+                        className={`p-2.5 rounded-2xl border transition-all duration-300 flex items-center gap-2.5 ${
+                          isFilled
+                            ? slot.isMe
+                              ? 'bg-[#dfbf7c]/15 border-[#dfbf7c] ring-1 ring-[#dfbf7c]/40 shadow-sm'
+                              : 'bg-white/[0.05] border-white/15 shadow-sm animate-fadeIn'
+                            : 'bg-[#081913]/50 border-dashed border-white/10'
+                        }`}
+                      >
+                        <div className="w-9 h-9 rounded-xl overflow-hidden bg-[#071510] border border-white/10 shrink-0 flex items-center justify-center">
+                          {isFilled ? (
+                            <img
+                              src={slot.image || '/characters/ren/idle.webp'}
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="w-2 h-2 rounded-full bg-[#a8b3a8]/50 animate-pulse" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#dfbf7c]/15 border border-[#dfbf7c]/30 text-[#ebd497] shrink-0">
+                              {formatSeatName(slot.seatName, lang)}
+                            </span>
+                            <span className="font-bold text-xs text-[#f4eee0] truncate">
+                              {isFilled
+                                ? slot.playerName
+                                : isEn
+                                ? 'Searching...'
+                                : '待機中...'}
+                            </span>
+                          </div>
+                          <div className="text-[10px] mt-0.5 flex items-center gap-1">
+                            {isFilled ? (
+                              <span className="text-emerald-400 font-medium flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                                {slot.isMe
+                                  ? isEn
+                                    ? 'You · Ready'
+                                    : 'あなた・準備完了'
+                                  : isEn
+                                  ? 'Joined'
+                                  : '参加済'}
+                              </span>
+                            ) : (
+                              <span className="text-[#a8b3a8]/70">
+                                {isEn ? 'Open seat' : '空席'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Subtle Matchmaking Info */}
+                <div className="max-w-md px-4 py-2 rounded-2xl bg-[#091c15]/70 border border-[#dfbf7c]/15 text-center text-xs text-[#a8b3a8] leading-relaxed">
+                  {isEn
+                    ? 'The table will start automatically as soon as all 4 seats are filled.'
+                    : '4人のプレイヤーが揃い次第、自動的に対局が開始されます。'}
                 </div>
 
                 {/* Cancel Button */}
                 <button
                   onClick={handleCancelMatchmaking}
-                  className="px-6 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold transition-all cursor-pointer"
+                  className="px-6 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[#e6efe9] hover:text-white text-xs font-bold transition-all cursor-pointer"
                 >
                   {isEn ? 'Cancel Matchmaking' : 'マッチングをキャンセル'}
                 </button>
@@ -834,15 +970,15 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                VIEW 2: MATCH FOUND & 4-SEAT ASSIGNMENT PRESENTATION
                ================================================================= */
             <div className="py-6 flex flex-col items-center justify-center text-center space-y-6">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white shadow-xl shadow-emerald-500/30 animate-bounce">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#d4af6a] via-[#ebd497] to-[#b8924a] flex items-center justify-center text-[#17140b] shadow-xl shadow-black/40 border border-[#fff4d1]/40 animate-bounce">
                 <Sparkles className="w-8 h-8" />
               </div>
 
               <div className="space-y-1">
-                <h4 className="text-2xl font-black text-white tracking-wide">
+                <h4 className="text-2xl font-black text-[#f4eee0] font-['Zen_Maru_Gothic',serif] tracking-wide">
                   {isEn ? 'Match Found!' : '対局が成立しました！'}
                 </h4>
-                <p className="text-xs text-emerald-300">
+                <p className="text-xs text-[#ebd497]">
                   {matchingState === 'connecting'
                     ? isEn
                       ? 'Establishing P2P WebRTC session...'
@@ -855,89 +991,128 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
 
               {/* 4 Assigned Seats Presentation */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full">
-                {(matchData?.players || []).map((p, idx) => (
-                  <div
-                    key={idx}
-                    className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all ${
-                      p.role === 'host'
-                        ? 'bg-emerald-950/50 border-emerald-500/50 ring-1 ring-emerald-400/40'
-                        : 'bg-slate-900/80 border-slate-800'
-                    }`}
-                  >
-                    <div className="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-black text-amber-300">
-                      {formatSeatName(SEAT_ORDER[idx], lang)}
-                    </div>
-                    <span className="font-bold text-xs text-white truncate max-w-[100px]">
-                      {p.playerName}
-                    </span>
-                    <span
-                      className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                        p.isHuman
-                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
-                          : 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                {(matchData?.players || []).map((p, idx) => {
+                  const isQuick = Boolean(matchData?.isQuickMatch || tab === 'quick');
+                  const isMe = p.seatIndex === matchData?.seatIndex;
+                  return (
+                    <div
+                      key={idx}
+                      className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all ${
+                        isQuick
+                          ? isMe
+                            ? 'bg-[#dfbf7c]/15 border-[#dfbf7c] ring-1 ring-[#dfbf7c]/40'
+                            : 'bg-white/[0.04] border-white/15'
+                          : p.role === 'host'
+                          ? 'bg-[#dfbf7c]/15 border-[#dfbf7c] ring-1 ring-[#dfbf7c]/40'
+                          : 'bg-white/[0.04] border-white/15'
                       }`}
                     >
-                      {p.isHuman
-                        ? p.role === 'host'
+                      <div className="w-7 h-7 rounded-lg bg-[#dfbf7c]/15 border border-[#dfbf7c]/35 flex items-center justify-center text-xs font-black text-[#ebd497]">
+                        {formatSeatName(p.seatName || SEAT_ORDER[idx], lang)}
+                      </div>
+                      {p.image && (
+                        <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#071510] border border-white/10">
+                          <img src={p.image} alt="" className="w-full h-full object-cover" />
+                        </div>
+                      )}
+                      <span className="font-bold text-xs text-[#f4eee0] truncate max-w-[100px]">
+                        {p.playerName}
+                      </span>
+                      <span
+                        className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                          isQuick
+                            ? isMe
+                              ? 'bg-[#dfbf7c]/20 text-[#ebd497] border border-[#dfbf7c]/40'
+                              : 'bg-white/[0.06] text-[#e6efe9] border border-white/15'
+                            : p.isHuman
+                            ? 'bg-[#dfbf7c]/20 text-[#ebd497] border border-[#dfbf7c]/40'
+                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
+                        }`}
+                      >
+                        {isQuick
+                          ? isMe
+                            ? isEn
+                              ? 'You'
+                              : 'あなた'
+                            : isEn
+                            ? 'Player'
+                            : 'プレイヤー'
+                          : p.role === 'host'
                           ? isEn
                             ? 'Host'
                             : 'ホスト (卓主)'
+                          : p.isHuman
+                          ? isEn
+                            ? 'Player'
+                            : 'プレイヤー'
                           : isEn
-                          ? 'Human'
-                          : '人間'
-                        : isEn
-                        ? 'AI Bot'
-                        : 'AIボット'}
-                    </span>
-                  </div>
-                ))}
+                          ? 'AI Bot'
+                          : 'AIボット'}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
 
-              <div className="flex items-center gap-2 text-xs text-slate-400 font-mono">
-                <RotateCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+              <div className="flex items-center gap-2 text-xs text-[#a8b3a8] font-mono">
+                <RotateCw className="w-3.5 h-3.5 animate-spin text-[#dfbf7c]" />
                 {isEn ? 'Connecting to game table...' : '対局卓へ移動中...'}
               </div>
             </div>
           ) : (
             /* =================================================================
-               VIEW 3: LOBBY CONFIGURATION (QUICK / PRIVATE TABS)
+               VIEW 3: LOBBY CONFIGURATION (QUICK / CREATE / JOIN TABS)
                ================================================================= */
             <div className="space-y-6">
               {/* Tab Selector */}
-              <div className="flex items-center p-1 rounded-2xl bg-slate-900 border border-slate-800 text-xs font-bold">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#081913] border border-[#dfbf7c]/20 text-xs font-bold">
                 <button
+                  type="button"
                   onClick={() => setTab('quick')}
-                  className={`flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  className={`py-2 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                     tab === 'quick'
-                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-gradient-to-r from-[#d4af6a] via-[#e9cf92] to-[#d4af6a] text-[#17140b] font-black shadow-md'
+                      : 'text-[#a8b3a8] hover:text-[#f4eee0]'
                   }`}
                 >
-                  <Swords className="w-3.5 h-3.5" />
-                  {isEn ? 'Quick Match' : 'クイック対戦'}
+                  <Swords className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{isEn ? 'Quick Match' : 'クイック対戦'}</span>
                 </button>
                 <button
-                  onClick={() => setTab('private')}
-                  className={`flex-1 py-2 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                    tab === 'private'
-                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950'
-                      : 'text-slate-400 hover:text-white'
+                  type="button"
+                  onClick={() => setTab('create')}
+                  className={`py-2 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    tab === 'create'
+                      ? 'bg-gradient-to-r from-[#d4af6a] via-[#e9cf92] to-[#d4af6a] text-[#17140b] font-black shadow-md'
+                      : 'text-[#a8b3a8] hover:text-[#f4eee0]'
                   }`}
                 >
-                  <Users className="w-3.5 h-3.5" />
-                  {isEn ? 'Private Room' : '友達と対戦（ルーム）'}
+                  <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{isEn ? 'Create Room' : 'ルーム作成'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('join')}
+                  className={`py-2 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    tab === 'join'
+                      ? 'bg-gradient-to-r from-[#d4af6a] via-[#e9cf92] to-[#d4af6a] text-[#17140b] font-black shadow-md'
+                      : 'text-[#a8b3a8] hover:text-[#f4eee0]'
+                  }`}
+                >
+                  <LogIn className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{isEn ? 'Join Room' : 'ルーム参加'}</span>
                 </button>
               </div>
 
               {/* Invited Room Banner */}
-              {tab === 'private' && isInvited && (
-                <div className="p-3 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-xs flex items-center justify-between">
+              {tab === 'join' && isInvited && joinRoomCode && (
+                <div className="p-3 rounded-2xl bg-[#dfbf7c]/15 border border-[#dfbf7c]/40 text-[#f4eee0] text-xs flex items-center justify-between">
                   <span className="flex items-center gap-2 font-medium">
-                    <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <Sparkles className="w-4 h-4 text-[#dfbf7c] shrink-0" />
                     <span>{isEn ? 'Invited to Room:' : '招待されたルーム:'}</span>
-                    <strong className="text-white font-mono text-sm tracking-wider font-bold">{privateRoomCode}</strong>
+                    <strong className="text-[#ebd497] font-mono text-sm tracking-wider font-bold">{joinRoomCode}</strong>
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-500/30">
+                  <span className="px-2 py-0.5 rounded-full bg-[#dfbf7c]/20 text-[#ebd497] text-[10px] font-bold border border-[#dfbf7c]/35">
                     {isEn ? 'Invite Link Active' : '招待適用中'}
                   </span>
                 </div>
@@ -945,8 +1120,8 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
 
               {/* Player Name Input */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-emerald-400" />
+                <label className="text-xs uppercase tracking-widest font-bold text-[#d4af6a] flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-[#dfbf7c]" />
                   {isEn ? 'Player Name' : 'プレイヤー名'}
                 </label>
                 <input
@@ -955,65 +1130,118 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                   value={playerName}
                   onChange={handleNameChange}
                   placeholder={isEn ? 'Player' : 'プレイヤー'}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 focus:border-emerald-500 focus:outline-none text-white text-sm font-medium transition-colors"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#081913]/80 border border-white/15 focus:border-[#dfbf7c] focus:outline-none text-[#f4eee0] placeholder-[#a8b3a8]/50 text-sm font-medium transition-colors"
                 />
               </div>
 
-              {/* Game Mode Selector (東風戦 vs 半荘戦) */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                  {isEn ? 'Game Mode' : '対局方式（ゲームモード）'}
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    onClick={() => setGameMode('tonpuu')}
-                    className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                      gameMode === 'tonpuu'
-                        ? 'bg-emerald-950/60 border-emerald-500 text-emerald-200 shadow-md ring-1 ring-emerald-500/50'
-                        : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="font-bold text-sm text-white">
-                      {isEn ? 'East Round (Tonpuu)' : '東風戦（トンプウ）'}
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
-                      {isEn ? '~10 min · Fast & casual' : '約10分・手軽に対戦'}
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => setGameMode('hanchan')}
-                    className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                      gameMode === 'hanchan'
-                        ? 'bg-emerald-950/60 border-emerald-500 text-emerald-200 shadow-md ring-1 ring-emerald-500/50'
-                        : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="font-bold text-sm text-white">
-                      {isEn ? 'Full Match (Hanchan)' : '半荘戦（ハンチャン）'}
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
-                      {isEn ? '~20 min · Full Japanese rules' : '約20分・本格日本ルール'}
-                    </div>
-                  </button>
+              {/* Avatar Selector */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs uppercase tracking-widest font-bold text-[#d4af6a] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#dfbf7c]" />
+                    {isEn ? 'Avatar' : 'アバター選択'}
+                  </label>
+                  <span className="text-xs text-[#e9cf92] font-semibold">
+                    {(() => {
+                      const c = CHARACTERS.find((ch) => ch.id === selectedAvatarId) || CHARACTERS[0];
+                      return isEn ? c.name.en : c.name.ja;
+                    })()}
+                  </span>
+                </div>
+                <div className="grid grid-cols-6 gap-2">
+                  {CHARACTERS.map((char) => {
+                    const active = selectedAvatarId === char.id;
+                    return (
+                      <button
+                        key={char.id}
+                        type="button"
+                        onClick={() => handleAvatarSelect(char.id)}
+                        title={isEn ? char.name.en : char.name.ja}
+                        className={`group flex flex-col items-center gap-1 p-1.5 rounded-xl border transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[#d4af6a]/20 border-[#d4af6a] ring-2 ring-[#d4af6a] shadow-[0_0_14px_rgba(212,175,106,0.35)] scale-[1.03]'
+                            : 'bg-white/[0.03] border-white/10 hover:border-white/25 hover:bg-white/[0.07]'
+                        }`}
+                      >
+                        <div className="w-10 h-10 rounded-lg overflow-hidden bg-[#071510] border border-white/10">
+                          <img
+                            src={char.avatar}
+                            alt={isEn ? char.name.en : char.name.ja}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          />
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold truncate max-w-full ${
+                            active ? 'text-[#f4eee0]' : 'text-[#a8b3a8]'
+                          }`}
+                        >
+                          {isEn ? char.name.en : char.name.ja}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Tab 2: Private Room Code Input */}
-              {tab === 'private' && (
-                <div className="space-y-3 p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
+              {/* Game Mode Selector (東風戦 vs 半荘戦) - Quick Match & Create Room */}
+              {tab !== 'join' && (
+                <div className="space-y-1.5">
+                  <label className="text-xs uppercase tracking-widest font-bold text-[#d4af6a] flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-[#dfbf7c]" />
+                    {isEn ? 'Game Mode' : '対局方式（ゲームモード）'}
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setGameMode('tonpuu')}
+                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                        gameMode === 'tonpuu'
+                          ? 'bg-[#d4af6a]/15 border-[#d4af6a] text-[#f4eee0] shadow-[0_0_15px_rgba(212,175,106,0.25)] ring-1 ring-[#d4af6a]'
+                          : 'bg-white/[0.03] border-white/10 text-[#a8b3a8] hover:border-white/20 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <div className="font-bold text-sm text-[#f4eee0]">
+                        {isEn ? 'East Round (Tonpuu)' : '東風戦（トンプウ）'}
+                      </div>
+                      <div className="text-[11px] text-[#a8b3a8] mt-0.5">
+                        {isEn ? '~10 min · Fast & casual' : '約10分・手軽に対戦'}
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setGameMode('hanchan')}
+                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                        gameMode === 'hanchan'
+                          ? 'bg-[#d4af6a]/15 border-[#d4af6a] text-[#f4eee0] shadow-[0_0_15px_rgba(212,175,106,0.25)] ring-1 ring-[#d4af6a]'
+                          : 'bg-white/[0.03] border-white/10 text-[#a8b3a8] hover:border-white/20 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <div className="font-bold text-sm text-[#f4eee0]">
+                        {isEn ? 'Full Match (Hanchan)' : '半荘戦（ハンチャン）'}
+                      </div>
+                      <div className="text-[11px] text-[#a8b3a8] mt-0.5">
+                        {isEn ? '~20 min · Full Japanese rules' : '約20分・本格日本ルール'}
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 2: Create Room Code Input */}
+              {tab === 'create' && (
+                <div className="space-y-3 p-4 rounded-2xl bg-[#091c15]/80 border border-[#dfbf7c]/20">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                      <Hash className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-xs font-bold text-[#e6efe9] flex items-center gap-1.5">
+                      <Hash className="w-3.5 h-3.5 text-[#dfbf7c]" />
                       {isEn ? 'Room Code' : '部屋コード'}
                     </span>
                     <button
                       type="button"
                       onClick={() =>
-                        setPrivateRoomCode(generateRandomRoomCode())
+                        setCreateRoomCode(generateRandomRoomCode())
                       }
-                      className="text-[11px] text-emerald-400 hover:text-emerald-300 hover:underline cursor-pointer flex items-center gap-1"
+                      className="text-[11px] text-[#dfbf7c] hover:text-[#ebd497] hover:underline cursor-pointer flex items-center gap-1"
                     >
                       <RotateCw className="w-3 h-3" />
                       {isEn ? 'New Code' : 'コード再生成'}
@@ -1023,15 +1251,15 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                     <input
                       type="text"
                       maxLength={10}
-                      value={privateRoomCode}
-                      onChange={(e) => setPrivateRoomCode(e.target.value.toUpperCase())}
+                      value={createRoomCode}
+                      onChange={(e) => setCreateRoomCode(extractRoomCode(e.target.value))}
                       placeholder={isEn ? 'e.g., ROYA, 1234' : '例: ROYA, 1234'}
-                      className="flex-1 px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:outline-none text-white text-sm font-mono tracking-wider uppercase font-bold"
+                      className="flex-1 px-4 py-2.5 rounded-xl bg-[#071510] border border-white/15 focus:border-[#dfbf7c] focus:outline-none text-[#ebd497] text-sm font-mono tracking-wider uppercase font-bold"
                     />
                     <button
                       type="button"
                       onClick={copyInviteLink}
-                      className="px-3.5 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 hover:text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-sm"
+                      className="px-3.5 py-2.5 rounded-xl bg-[#dfbf7c]/15 hover:bg-[#dfbf7c]/25 border border-[#dfbf7c]/40 text-[#ebd497] hover:text-[#f4eee0] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-sm"
                       title={isEn ? 'Copy invite link' : '友達招待リンクをコピー'}
                     >
                       {copiedCode ? (
@@ -1047,10 +1275,59 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                       )}
                     </button>
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-normal">
+                  <p className="text-[11px] text-[#a8b3a8] leading-normal">
                     {isEn
-                      ? 'Share the room code or invite link with friends to play together in the same room. Empty seats can be filled with AI bots.'
+                      ? 'Share the room code or invite link with friends to play together in your room. Empty seats can be filled with AI bots.'
                       : '招待リンクまたは部屋コードを友達に送って一緒に遊べます。4人未満の場合はAIボットで埋めて対局開始できます。'}
+                  </p>
+                </div>
+              )}
+
+              {/* Tab 3: Join Room Code Input */}
+              {tab === 'join' && (
+                <div className="space-y-3 p-4 rounded-2xl bg-[#091c15]/80 border border-[#dfbf7c]/20">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#e6efe9] flex items-center gap-1.5">
+                      <Hash className="w-3.5 h-3.5 text-[#dfbf7c]" />
+                      {isEn ? 'Enter Room Code or Invite Link' : '部屋コードまたは招待リンク'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={joinRoomCode}
+                      onChange={(e) => setJoinRoomCode(extractRoomCode(e.target.value))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && joinRoomCode.trim()) {
+                          e.preventDefault();
+                          handleStartMatchmaking();
+                        }
+                      }}
+                      placeholder={isEn ? 'Paste code or invite link (e.g., VLJ5)' : 'コードまたは招待リンクを貼り付け'}
+                      className="flex-1 px-4 py-2.5 rounded-xl bg-[#071510] border border-white/15 focus:border-[#dfbf7c] focus:outline-none text-[#ebd497] text-sm font-mono tracking-wider uppercase font-bold"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const text = await navigator.clipboard.readText();
+                          const code = extractRoomCode(text);
+                          if (code) {
+                            soundManager.playTileClick();
+                            setJoinRoomCode(code);
+                          }
+                        } catch {}
+                      }}
+                      className="px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[#e6efe9] hover:text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>{isEn ? 'Paste' : '貼り付け'}</span>
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[#a8b3a8] leading-normal">
+                    {isEn
+                      ? 'Enter the 4-character room code or paste the full invite link shared by the host.'
+                      : 'ホストから共有された部屋コード、または招待リンクをそのまま貼り付けて参加できます。'}
                   </p>
                 </div>
               )}
@@ -1065,12 +1342,13 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
 
               {/* Start Button */}
               <button
+                type="button"
                 onClick={() => handleStartMatchmaking()}
-                disabled={tab === 'private' && !privateRoomCode.trim()}
+                disabled={tab !== 'quick' && !privateRoomCode.trim()}
                 className={`w-full py-3.5 px-6 rounded-2xl font-black text-sm tracking-wide shadow-lg transition-all flex items-center justify-center gap-2 ${
-                  tab === 'private' && !privateRoomCode.trim()
-                    ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                    : 'bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-950/60 cursor-pointer active:scale-98'
+                  tab !== 'quick' && !privateRoomCode.trim()
+                    ? 'bg-white/[0.08] text-[#a8b3a8]/60 border border-white/10 cursor-not-allowed'
+                    : 'bg-gradient-to-r from-[#d4af6a] via-[#e9cf92] to-[#d4af6a] hover:from-[#e9cf92] hover:to-[#d4af6a] text-[#17140b] shadow-[0_8px_25px_rgba(212,175,106,0.3)] hover:shadow-[0_12px_30px_rgba(212,175,106,0.45)] border border-[#fff4d1]/40 cursor-pointer active:scale-98'
                 }`}
               >
                 <Play className="w-4 h-4 fill-current" />
@@ -1078,18 +1356,22 @@ export const OnlineLobbyModal: React.FC<OnlineLobbyModalProps> = ({
                   ? isEn
                     ? 'Start Quick Match'
                     : 'クイック対戦を開始する'
+                  : tab === 'create'
+                  ? isEn
+                    ? 'Create Room'
+                    : 'ルームを作成する'
                   : isEn
-                  ? 'Join / Create Room'
-                  : 'ルームを作成 / 参加する'}
+                  ? 'Join Room'
+                  : 'ルームに参加する'}
               </button>
             </div>
           )}
         </div>
 
         {/* Modal Footer Info */}
-        <div className="px-6 py-3 bg-slate-900/60 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="px-5 sm:px-6 py-3 bg-[#081913]/80 border-t border-[#dfbf7c]/15 flex items-center justify-between text-[11px] text-[#a8b3a8] shrink-0">
           <span className="flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[#dfbf7c]" />
             {isEn
               ? 'Hand & Draw Encryption / Anti-Peeking Active'
               : '配牌・自摸牌暗号化 / 覗き見防止仕様'}

@@ -14,6 +14,8 @@ import {
   Volume2,
   X,
   Play,
+  PlusCircle,
+  LogIn,
 } from 'lucide-react';
 
 interface HomeHeroSectionProps {
@@ -24,7 +26,7 @@ export const HomeHeroSection: React.FC<HomeHeroSectionProps> = ({ lang = 'ja' })
   const isEn = lang === 'en';
 
   const [isLobbyOpen, setIsLobbyOpen] = useState(false);
-  const [lobbyInitialTab, setLobbyInitialTab] = useState<'quick' | 'private'>('quick');
+  const [lobbyInitialTab, setLobbyInitialTab] = useState<'quick' | 'create' | 'join'>('quick');
   const [isAnnouncementOpen, setIsAnnouncementOpen] = useState(false);
 
   // Auto-redirect if visiting root with ?room= query parameter
@@ -47,10 +49,16 @@ export const HomeHeroSection: React.FC<HomeHeroSectionProps> = ({ lang = 'ja' })
     window.location.href = `${target}?online=quick`;
   };
 
-  const handleOpenPrivate = () => {
+  const handleCreateRoom = () => {
     soundManager.playTileClick();
     const target = isEn ? '/en/play' : '/play';
-    window.location.href = `${target}?online=private`;
+    window.location.href = `${target}?online=create`;
+  };
+
+  const handleJoinRoom = () => {
+    soundManager.playTileClick();
+    const target = isEn ? '/en/play' : '/play';
+    window.location.href = `${target}?online=join`;
   };
 
   const handlePlayAI = () => {
@@ -126,7 +134,7 @@ export const HomeHeroSection: React.FC<HomeHeroSectionProps> = ({ lang = 'ja' })
                 : 'ページを開いてタップするだけで、すぐに本物の麻雀卓へ。人間らしい思考AIや世界中のプレイヤーと、登録不要・ダウンロード不要・広告ゼロで楽しめます。'}
             </p>
 
-            {/* Three Golden Pill Action Buttons */}
+            {/* Golden Pill Action Buttons */}
             <div className="pt-2 flex flex-wrap items-center justify-center sm:justify-start gap-3 sm:gap-4">
               {/* Button 1: Online Match */}
               <button
@@ -138,17 +146,27 @@ export const HomeHeroSection: React.FC<HomeHeroSectionProps> = ({ lang = 'ja' })
                 <span>{isEn ? 'Online Match' : 'オンライン対局'}</span>
               </button>
 
-              {/* Button 2: Private Room */}
+              {/* Button 2: Create Room */}
               <button
                 type="button"
-                onClick={handleOpenPrivate}
+                onClick={handleCreateRoom}
                 className="min-h-[44px] px-6 sm:px-7 py-3 rounded-full bg-[#dfbf7c] hover:bg-[#edd497] active:bg-[#cdaf67] text-[#17140b] font-bold text-sm sm:text-base tracking-wide shadow-xl shadow-black/40 transition-all hover:scale-105 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#133326] focus-visible:ring-[#dfbf7c] flex items-center justify-center gap-2"
               >
-                <Swords className="w-4 h-4 text-[#17140b]" />
-                <span>{isEn ? 'Private Room' : '友人戦・個室'}</span>
+                <PlusCircle className="w-4 h-4 text-[#17140b]" />
+                <span>{isEn ? 'Create Room' : 'ルーム作成'}</span>
               </button>
 
-              {/* Button 3: Play vs AI */}
+              {/* Button 3: Join Room */}
+              <button
+                type="button"
+                onClick={handleJoinRoom}
+                className="min-h-[44px] px-6 sm:px-7 py-3 rounded-full bg-[#dfbf7c] hover:bg-[#edd497] active:bg-[#cdaf67] text-[#17140b] font-bold text-sm sm:text-base tracking-wide shadow-xl shadow-black/40 transition-all hover:scale-105 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#133326] focus-visible:ring-[#dfbf7c] flex items-center justify-center gap-2"
+              >
+                <LogIn className="w-4 h-4 text-[#17140b]" />
+                <span>{isEn ? 'Join Room' : 'ルーム参加'}</span>
+              </button>
+
+              {/* Button 4: Play vs AI */}
               <button
                 type="button"
                 onClick={handlePlayAI}
