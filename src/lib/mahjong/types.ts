@@ -49,6 +49,7 @@ export interface CpuProfile {
   description: string;
   avatar: CpuAvatar;
   defenseTendency: 'pure_efficiency' | 'balanced' | 'strong_defense';
+  playStyle?: 'balanced' | 'aggressive' | 'defensive' | 'speed';
 }
 
 export interface PlayerInfo {
@@ -60,6 +61,7 @@ export interface PlayerInfo {
   seatIndex: number; // 0: 東, 1: 南, 2: 西, 3: 北
   score: number; // Current points (e.g. 25000)
   isHuman: boolean;
+  isLocal?: boolean;
   isDealer: boolean;
   isRiichi: boolean;
   isDoubleRiichi?: boolean;
@@ -190,6 +192,7 @@ export interface FinalPlayerRanking {
   oka: number; // +20 for 1st, 0 for others
   totalPoint: number; // Total balance point, e.g. +43.5
   isHuman: boolean;
+  isLocal?: boolean;
   avatar?: CpuAvatar;
 }
 
@@ -246,6 +249,8 @@ export interface MahjongGameOptions {
   gameType?: 'hanchan' | 'tonpuu'; // Default: 'hanchan'
   difficulty?: 'tutorial' | 'normal' | 'strong'; // AI difficulty preset
   playerNames?: string[]; // Defaults: ['あなた', 'ちよ', 'さくら', 'じん']
+  playerStyles?: Array<'balanced' | 'aggressive' | 'defensive' | 'speed'>;
+  playerAvatars?: string[];
   initialScore?: number; // Default: 25000
   returnScore?: number;  // Default: 30000
   hasAkaDora?: boolean;  // Default: true (赤5萬, 赤5筒, 赤5索)
@@ -271,16 +276,36 @@ export interface MultiplayerPlayer {
   playerId?: string;
   playerName: string;
   peerId?: string;
+  avatarId?: string;
+  image?: string;
   avatar?: CpuAvatar;
   difficulty?: CpuDifficulty;
   levelLabel?: string;
   title?: string;
+  cpuProfile?: {
+    name?: string;
+    shortName?: string;
+    difficulty: CpuDifficulty;
+    levelLabel: string;
+    title: string;
+    playStyle?: 'balanced' | 'aggressive' | 'defensive' | 'speed';
+    delayMs?: number;
+  };
+}
+
+export interface SeatNodeConfig {
+  seatIndex: number;
+  mode: 'local' | 'remote';
+  tier?: CpuDifficulty;
+  style?: 'balanced' | 'aggressive' | 'defensive' | 'speed';
+  pace?: number;
 }
 
 export interface MatchmakeJoinRequest {
   action: 'join';
   playerId: string;
   playerName?: string;
+  avatarId?: string;
   gameMode: 'tonpuu' | 'hanchan';
   roomCode?: string; // Private room code
   peerId: string;    // PeerJS Peer ID
@@ -324,6 +349,8 @@ export interface RoomSlot {
   seatName: SeatName;
   type: 'human' | 'bot' | 'empty';
   playerName: string;
+  avatarId?: string;
+  image?: string;
   isHost?: boolean;
   isMe?: boolean;
   botDifficulty?: 'beginner' | 'normal' | 'advanced';
@@ -336,6 +363,7 @@ export interface MatchmakeResponse {
   playerCount?: number;
   maxPlayers?: number;
   gameMode?: 'tonpuu' | 'hanchan';
+  isQuickMatch?: boolean;
   roomCode?: string;
   roomId?: string;
   role?: MultiplayerRole;
@@ -344,6 +372,7 @@ export interface MatchmakeResponse {
   hostPeerId?: string;
   isBotFilled?: boolean;
   players?: MultiplayerPlayer[];
+  seatNodes?: SeatNodeConfig[];
   message?: string;
   isHost?: boolean;
   roomSlots?: RoomSlot[];

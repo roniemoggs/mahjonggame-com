@@ -41,8 +41,8 @@ export interface UseMahjongGameReturn {
   lastDiscard: { seat: number; tile: string; isRiichi: boolean } | null;
 
   // Actions
-  discard: (tile: string) => void;
-  declareRiichi: (tile: string) => void;
+  discard: (tile: string, isTsumogiri?: boolean) => void;
+  declareRiichi: (tile: string, isTsumogiri?: boolean) => void;
   declareTsumo: () => void;
   declareRon: () => void;
   callChi: (meld: string) => void;
@@ -90,16 +90,17 @@ export function useMahjongGame(initialOptions: MahjongGameOptions = {}): UseMahj
 
     return () => {
       unsubscribe();
+      engine.stop();
     };
   }, []);
 
   // Action wrappers with stable callbacks
-  const discard = useCallback((tile: string) => {
-    engineRef.current?.discard(tile);
+  const discard = useCallback((tile: string, isTsumogiri = false) => {
+    engineRef.current?.discard(tile, isTsumogiri);
   }, []);
 
-  const declareRiichi = useCallback((tile: string) => {
-    engineRef.current?.declareRiichi(tile);
+  const declareRiichi = useCallback((tile: string, isTsumogiri = false) => {
+    engineRef.current?.declareRiichi(tile, isTsumogiri);
   }, []);
 
   const declareTsumo = useCallback(() => {

@@ -246,6 +246,8 @@ declare module '@kobalab/majiang-ai' {
     select_dapai(info?: any[]): string;
     select_lizhi(p: string): boolean;
     select_daopai(): boolean;
+    xiangting(shoupai: any): number;
+    tingpai(shoupai: any): string[];
     eval_shoupai(shoupai: any, paishu?: any, p?: string): number;
     eval_backtrack(shoupai: any, paishu: any, back: string, max: number): number;
     get_defen(shoupai: any, rongpai?: string): number;

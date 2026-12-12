@@ -366,6 +366,7 @@ export interface MeldVerticalProps {
   grow: 'up' | 'down';
   orient: number; // 270 for shimocha, 90 for kamicha
   scale?: number; // default 0.75
+  tiltDeg?: number; // perspective tilt matching 3D table rails
 }
 
 /**
@@ -380,6 +381,7 @@ export const MeldVertical: React.FC<MeldVerticalProps> = ({
   grow,
   orient,
   scale = 0.75,
+  tiltDeg = 0,
 }) => {
   if (!melds || melds.length === 0) return null;
 
@@ -402,6 +404,10 @@ export const MeldVertical: React.FC<MeldVerticalProps> = ({
 
   const totalHeight = meldHeights.reduce((acc, h) => acc + h + 16, -16);
   const topPos = grow === 'down' ? anchorY : anchorY - scale * totalHeight;
+  const effectiveX =
+    tiltDeg > 0 && grow === 'up'
+      ? x - (topPos - 160) * Math.sin((tiltDeg * Math.PI) / 180)
+      : x;
 
   let meldTop = 0;
 
@@ -409,10 +415,10 @@ export const MeldVertical: React.FC<MeldVerticalProps> = ({
     <div
       style={{
         position: 'absolute',
-        left: `${x}px`,
+        left: `${effectiveX}px`,
         top: `${topPos}px`,
         width: '87px',
-        transform: `scale(${scale})`,
+        transform: tiltDeg ? `rotate(${tiltDeg}deg) scale(${scale})` : `scale(${scale})`,
         transformOrigin: 'top left',
         pointerEvents: 'none',
         zIndex: 90,

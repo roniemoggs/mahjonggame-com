@@ -72,7 +72,9 @@ export const CPU_PROFILES: Record<number, CpuProfile> = {
 
 export interface CpuPlayerOptions {
   delayMs?: number;
+  nameOverride?: string;
   difficultyOverride?: CpuDifficulty;
+  playStyleOverride?: 'balanced' | 'aggressive' | 'defensive' | 'speed';
   onThinkingChange?: (isThinking: boolean) => void;
   onAction?: (actionType: string, detail?: any) => void;
 }
@@ -88,6 +90,7 @@ export class CpuPlayer extends MajiangAI {
   private _pendingReply: any = null;
   private _onThinkingChange?: (isThinking: boolean) => void;
   private _onAction?: (actionType: string, detail?: any) => void;
+  private _roundTurnCount: number = 0;
 
   constructor(seat: number, profile?: CpuProfile, options: CpuPlayerOptions = {}) {
     super();
@@ -96,6 +99,11 @@ export class CpuPlayer extends MajiangAI {
     this._delayMs = options.delayMs ?? 800;
     this._onThinkingChange = options.onThinkingChange;
     this._onAction = options.onAction;
+  }
+
+  public qipai(qipai: any): void {
+    this._roundTurnCount = 0;
+    super.qipai(qipai);
   }
 
   public setDelay(delayMs: number): void {
@@ -240,6 +248,9 @@ export class CpuPlayer extends MajiangAI {
       return;
     }
 
+    this._roundTurnCount++;
+    const isSelfRiichi = Boolean(this.shoupai?.lizhi);
+
     // Determine the AI's decision safely
     let reply: any = {};
     try {
@@ -260,9 +271,55 @@ export class CpuPlayer extends MajiangAI {
 
     this._notifyThinking(true);
 
-    // Calculate natural humanized delay: e.g. base 800ms +/- 120ms (range: 150ms - 1500ms max)
-    const jitter = (Math.random() - 0.5) * 240;
-    const actualDelay = Math.min(1500, Math.max(120, Math.round(this._delayMs + jitter)));
+    // Calculate genuinely inconsistent human-like timing:
+    // - Respect Fast mode (delayMs <= 350) by keeping turns brisk
+    // - Otherwise mix snappy pre-decisions, normal reads, tough-choice tanks, and rare distractions
+    const isTsumogiri = typeof reply.dapai === 'string' && reply.dapai.endsWith('_');
+    const isRiichiDecl = typeof reply.dapai === 'string' && reply.dapai.endsWith('*');
+    const isSpecial = Boolean(reply.hule || reply.gang || reply.daopai || isRiichiDecl);
+    const anyOpponentRiichi =
+      !isSelfRiichi &&
+      [0, 1, 2, 3].some((l) => l !== this._menfeng && this._model?.shoupai?.[l]?.lizhi);
+
+    let shanten = 4;
+    try {
+      shanten = Majiang.Util.xiangting(this.shoupai);
+    } catch {}
+
+    let actualDelay: number;
+    if (this._delayMs <= 350) {
+      // Single-player Fast Mode
+      const rawFast = isTsumogiri ? this._delayMs * 0.55 : this._delayMs * (0.75 + Math.random() * 0.5);
+      actualDelay = Math.min(800, Math.max(140, Math.round(rawFast)));
+    } else if (isSelfRiichi && isTsumogiri && !isSpecial) {
+      // In Riichi: usually quick auto-tsumogiri, occasionally a brief human pause
+      actualDelay =
+        Math.random() < 0.12
+          ? 850 + Math.floor(Math.random() * 900)
+          : 260 + Math.floor(Math.random() * 340);
+    } else {
+      const firstTurnScan = this._roundTurnCount === 1 ? 450 + Math.random() * 850 : 0;
+      const roll = Math.random();
+      const tankChance = anyOpponentRiichi ? 0.30 : shanten <= 1 ? 0.22 : 0.15;
+
+      let rawDelay: number;
+      if (!isSpecial && isTsumogiri && roll < 0.32) {
+        // Snappy pre-decided tsumogiri
+        rawDelay = 340 + Math.random() * 440;
+      } else if (!isSpecial && roll < 0.045) {
+        // Rare human distraction / deep tank (4.5s - 7.2s)
+        rawDelay = 4500 + Math.random() * 2700;
+      } else if (isSpecial || roll < 0.045 + tankChance) {
+        // Tough decision / Riichi / danger evaluation (2.0s - 4.8s)
+        rawDelay = this._delayMs * (1.35 + Math.random() * 1.15) + 450 + Math.random() * 1150;
+      } else {
+        // Standard varied human pace
+        const mult = isTsumogiri ? 0.45 + Math.random() * 0.65 : 0.68 + Math.random() * 0.92;
+        rawDelay = this._delayMs * mult + firstTurnScan;
+      }
+
+      actualDelay = Math.min(7500, Math.max(260, Math.round(rawDelay)));
+    }
 
     const executeReply = () => {
       this._pendingCallback = null;
@@ -287,11 +344,11 @@ export class CpuPlayer extends MajiangAI {
     this._clearTimers();
     this._activeTimeout = setTimeout(executeReply, actualDelay);
 
-    // Hard failsafe: if browser throttling delays activeTimeout beyond 3000ms, force execute
+    // Hard failsafe: if browser throttling delays activeTimeout, force execute
     this._failsafeTimeout = setTimeout(() => {
       console.warn(`[CpuPlayer ${this.seat}] action_zimo failsafe timeout fired (force executing).`);
       executeReply();
-    }, Math.max(2500, actualDelay + 1000));
+    }, actualDelay + 2500);
   }
 
   public action_dapai(dapai: any): void {
@@ -315,7 +372,10 @@ export class CpuPlayer extends MajiangAI {
 
       const scheduleCallReply = (callReply: any) => {
         this._notifyThinking(true);
-        const delay = Math.min(350, Math.round(this._delayMs * 0.4));
+        const delay =
+          this._delayMs <= 350
+            ? Math.min(450, Math.max(140, Math.round(this._delayMs * 0.8)))
+            : Math.min(2100, Math.max(420, Math.round(this._delayMs * (0.45 + Math.random() * 0.75) + Math.random() * 450)));
         const executeReply = () => {
           this._pendingCallback = null;
           this._pendingReply = null;
@@ -328,23 +388,56 @@ export class CpuPlayer extends MajiangAI {
         }
         this._clearTimers();
         this._activeTimeout = setTimeout(executeReply, delay);
-        this._failsafeTimeout = setTimeout(executeReply, 1500);
+        this._failsafeTimeout = setTimeout(executeReply, delay + 2000);
       };
 
       if (this.select_hule(dapai)) {
-        // Ron call: brief dramatic pause (300ms)
+        // Ron call: brief natural reaction pause
         scheduleCallReply({ hule: '-' });
         return;
       } else if ((m = this.select_fulou(dapai))) {
-        // Pon / Chi call: slight reaction pause (300ms)
+        // Pon / Chi call: natural reaction pause
         scheduleCallReply({ fulou: m });
         return;
       } else if (this.select_daopai()) {
         this._safeCallback({ daopai: '-' });
         return;
       } else {
-        // Passed: reply immediately so flow is never stalled when not calling
-        this._safeCallback();
+        // Simulate human reaction pause when the player actually had a legal Chi/Pon/Kan option and chose to pass
+        const isSelfRiichi = Boolean(this.shoupai?.lizhi);
+        let hasLegalCallOption = false;
+        if (!isSelfRiichi && this._model) {
+          try {
+            const d = ['', '+', '=', '-'][(4 + this._model.lunban - this._menfeng) % 4];
+            const p = (dapai.p || '').slice(0, 2) + d;
+            const pengs = this.get_peng_mianzi(this.shoupai, p) || [];
+            const chis = (dapai.l + 1) % 4 === this._menfeng ? (this.get_chi_mianzi(this.shoupai, p) || []) : [];
+            const gangs = this.get_gang_mianzi(this.shoupai, p) || [];
+            hasLegalCallOption = pengs.length > 0 || chis.length > 0 || gangs.length > 0;
+          } catch {}
+        }
+
+        if (!isSelfRiichi && hasLegalCallOption && this._delayMs > 350 && Math.random() < 0.78) {
+          const passThinkDelay = 620 + Math.floor(Math.random() * 1650);
+          this._clearTimers();
+          this._activeTimeout = setTimeout(() => {
+            this._pendingCallback = null;
+            this._pendingReply = null;
+            this._safeCallback();
+          }, passThinkDelay);
+          this._failsafeTimeout = setTimeout(() => this._safeCallback(), passThinkDelay + 1800);
+        } else if (!isSelfRiichi && this._delayMs > 350 && Math.random() < 0.06) {
+          const glanceDelay = 260 + Math.floor(Math.random() * 420);
+          this._clearTimers();
+          this._activeTimeout = setTimeout(() => {
+            this._pendingCallback = null;
+            this._pendingReply = null;
+            this._safeCallback();
+          }, glanceDelay);
+          this._failsafeTimeout = setTimeout(() => this._safeCallback(), glanceDelay + 1500);
+        } else {
+          this._safeCallback();
+        }
       }
     } catch (err) {
       console.error(`[CpuPlayer ${this.seat}] action_dapai error, auto-passing:`, err);
@@ -373,8 +466,10 @@ export class CpuPlayer extends MajiangAI {
 
     this._notifyThinking(true);
 
-    const jitter = (Math.random() - 0.5) * 150;
-    const actualDelay = Math.min(1500, Math.max(120, Math.round(this._delayMs * 0.8 + jitter)));
+    const actualDelay =
+      this._delayMs <= 350
+        ? Math.min(600, Math.max(120, Math.round(this._delayMs * 0.8)))
+        : Math.min(2600, Math.max(480, Math.round(this._delayMs * (0.65 + Math.random() * 0.85) + (Math.random() < 0.15 ? 450 : 0))));
 
     const executeReply = () => {
       this._pendingCallback = null;
@@ -398,24 +493,225 @@ export class CpuPlayer extends MajiangAI {
     this._failsafeTimeout = setTimeout(() => {
       console.warn(`[CpuPlayer ${this.seat}] action_fulou failsafe timeout fired (force executing).`);
       executeReply();
-    }, Math.max(2500, actualDelay + 1000));
+    }, actualDelay + 2000);
   }
 
   // ==========================================================================
-  // CUSTOM AI DISCARD LOGIC BY PROFILE
+  // CUSTOM AI DISCARD & CALL LOGIC BY PROFILE
   // ==========================================================================
+
+  private _getScoreContext(): {
+    myScore: number;
+    isFirstPlace: boolean;
+    isTrailing: boolean;
+    isAllLast: boolean;
+  } {
+    const defen: number[] = this._model?.defen || [25000, 25000, 25000, 25000];
+    const pid = this._model?.player_id?.[this._menfeng] ?? this.seat;
+    const myScore = defen[pid] ?? 25000;
+    const maxScore = Math.max(...defen);
+    const isFirstPlace = myScore >= maxScore;
+    const isTrailing = myScore < 20000 || maxScore - myScore >= 14000;
+    const maxWind = this._rule?.['場数'] === 1 ? 0 : 1;
+    const isAllLast =
+      (this._model?.zhuangfeng === maxWind && this._model?.jushu === 3) ||
+      (this._model?.zhuangfeng ?? 0) > maxWind;
+    return { myScore, isFirstPlace, isTrailing, isAllLast };
+  }
+
+  private _shouldDeclareRiichi(dapaiClean: string): boolean {
+    if (!this.select_lizhi(dapaiClean)) return false;
+
+    const style = this.profile.playStyle || 'balanced';
+    const diff = this.profile.difficulty;
+    if (diff === 'beginner') {
+      return Math.random() < 0.92;
+    }
+
+    let afterShoupai = this.shoupai;
+    try {
+      afterShoupai = this.shoupai.clone().dapai(dapaiClean);
+    } catch {
+      return true;
+    }
+
+    const waits =
+      Majiang.Util.xiangting(afterShoupai) === 0
+        ? Majiang.Util.tingpai(afterShoupai) || []
+        : [];
+    const { isFirstPlace, isTrailing, isAllLast, myScore } = this._getScoreContext();
+
+    // Check if hand already has a Yaku without Riichi
+    let nonRiichiDefen = 0;
+    try {
+      const sampleWait = waits[0];
+      if (sampleWait) {
+        const param = {
+          rule: this._rule,
+          zhuangfeng: this._model?.zhuangfeng ?? 0,
+          menfeng: this._menfeng,
+          hupai: { lizhi: false },
+          baopai: this.shan?.baopai || [],
+          jicun: { changbang: 0, lizhibang: 0 },
+        };
+        const res = Majiang.Util.hule(afterShoupai, sampleWait + '+', param);
+        nonRiichiDefen = res?.defen || 0;
+      }
+    } catch {}
+
+    // Leading comfortably in All-Last with a valid Yaku: often stay Damaten for fast win
+    if (isAllLast && isFirstPlace && myScore >= 32000 && nonRiichiDefen >= 1000) {
+      return Math.random() < 0.2;
+    }
+
+    // Already Mangan+ without Riichi: defensive/balanced players sometimes ambush with Damaten
+    if (nonRiichiDefen >= 7700 && !isTrailing) {
+      const damatenChance = style === 'defensive' ? 0.65 : style === 'balanced' ? 0.38 : 0.12;
+      if (Math.random() < damatenChance) return false;
+    }
+
+    // Bad wait (1 tile type) when opponent already in Riichi and hand is cheap -> consider Damaten
+    const anyOpponentRiichi = [0, 1, 2, 3].some(
+      (l) => l !== this._menfeng && this._model?.shoupai?.[l]?.lizhi
+    );
+    if (anyOpponentRiichi && waits.length <= 1 && nonRiichiDefen >= 1000 && style === 'defensive') {
+      return Math.random() < 0.35;
+    }
+
+    return true;
+  }
+
+  private _applyHumanDecisionPostProcess(dapai: string): string {
+    if (!dapai) return dapai;
+    const isRiichi = dapai.endsWith('*');
+    const clean = dapai.replace(/\*$/, '');
+
+    if (isRiichi && !this._shouldDeclareRiichi(clean)) {
+      return clean;
+    }
+    if (!isRiichi && this.select_lizhi(clean)) {
+      const style = this.profile.playStyle || 'balanced';
+      if (style === 'aggressive' && this._shouldDeclareRiichi(clean)) {
+        return `${clean}*`;
+      }
+    }
+    return dapai;
+  }
+
+  public select_fulou(dapai: any, info?: any[]): string | undefined {
+    const diff = this.profile.difficulty;
+    const style = this.profile.playStyle || 'balanced';
+
+    // Beginner bots call conservatively, occasionally missing marginal Chi calls
+    if (diff === 'beginner') {
+      const n_xiangting = Majiang.Util.xiangting(this.shoupai);
+      if (n_xiangting > 1) return undefined;
+      if (Math.random() < 0.22) return undefined;
+    }
+
+    // Defensive bots avoid risky calls when an opponent is already in Riichi and we aren't Tenpai
+    if (style === 'defensive' && this._model?.shoupai) {
+      const n_xiangting = Majiang.Util.xiangting(this.shoupai);
+      const anyRiichi = [0, 1, 2, 3].some((l) => l !== this._menfeng && this._model.shoupai[l]?.lizhi);
+      if (anyRiichi && n_xiangting > 0) {
+        return undefined;
+      }
+    }
+
+    const baseCall = super.select_fulou(dapai, info);
+    if (baseCall) return baseCall;
+
+    // Speed-oriented bots eagerly call Chi/Pon when it advances yaku-aware shanten to <= 1
+    if (diff !== 'beginner' && style === 'speed' && this._model) {
+      const n_xiangting = this.xiangting(this.shoupai);
+      if (n_xiangting >= 1 && n_xiangting <= 2) {
+        const d = ['', '+', '=', '-'][(4 + this._model.lunban - this._menfeng) % 4];
+        const p = (dapai.p || '').slice(0, 2) + d;
+        const candidates = [
+          ...(this.get_peng_mianzi(this.shoupai, p) || []),
+          ...(this.get_chi_mianzi(this.shoupai, p) || []),
+        ];
+        for (const m of candidates) {
+          try {
+            const after = this.shoupai.clone().fulou(m);
+            if (this.xiangting(after) < n_xiangting) {
+              return m;
+            }
+          } catch {}
+        }
+      }
+    }
+
+    return undefined;
+  }
 
   public select_dapai(info?: any[]): string {
     const diff = this.profile.difficulty;
+    const style = this.profile.playStyle || 'balanced';
+    const { isFirstPlace, isTrailing, isAllLast } = this._getScoreContext();
 
+    let chosen: string;
     if (diff === 'beginner') {
-      return this._selectDapaiBeginner(info);
+      chosen = this._selectDapaiBeginner(info);
     } else if (diff === 'advanced') {
-      return this._selectDapaiAdvanced(info);
+      let pushThreshold = style === 'aggressive' ? 280 : style === 'defensive' ? 700 : 500;
+      if (isTrailing && isAllLast) pushThreshold -= 160;
+      if (isFirstPlace && isAllLast) pushThreshold += 200;
+      chosen = this._selectDapaiAdvanced(info, pushThreshold);
+    } else if (style === 'defensive') {
+      const pushThreshold = isFirstPlace && isAllLast ? 700 : 550;
+      chosen = this._selectDapaiAdvanced(info, pushThreshold);
+    } else if (style === 'aggressive') {
+      chosen = this._selectDapaiAggressive(info);
+    } else if (style === 'speed') {
+      chosen = this._selectDapaiSpeed(info);
+    } else {
+      chosen = this._selectDapaiBalancedWithJitter(info);
     }
 
-    // Normal bot (あおい): balanced play using standard MajiangAI
-    return super.select_dapai(info);
+    return this._applyHumanDecisionPostProcess(chosen);
+  }
+
+  private _selectDapaiBalancedWithJitter(info?: any[]): string {
+    const evalInfo: any[] = info || [];
+    const base = super.select_dapai(evalInfo);
+    if (!base) return this._selectDapaiBeginner();
+
+    // Subtle human-like preference variance when two safe candidates are very close in EV
+    const n_xiangting = Majiang.Util.xiangting(this.shoupai);
+    if (n_xiangting >= 2 && evalInfo.length >= 2 && Math.random() < 0.08) {
+      const scored = evalInfo
+        .filter((item) => item && !item.m && typeof item.ev === 'number' && (item.weixian ?? 0) < 5.0)
+        .sort((a, b) => b.ev - a.ev);
+      if (scored.length >= 2 && scored[0].ev > 0 && scored[1].ev >= scored[0].ev * 0.92) {
+        const legal = this.get_dapai(this.shoupai) || [];
+        const alt = legal.find((t) => t.startsWith(scored[1].p));
+        if (alt) return alt;
+      }
+    }
+    return base;
+  }
+
+  /**
+   * Speed playstyle: prioritizes advancing shanten and keeping flexible middle tiles.
+   */
+  private _selectDapaiSpeed(info?: any[]): string {
+    const base = super.select_dapai(info);
+    if (!base) return this._selectDapaiBeginner(info);
+    return base;
+  }
+
+  /**
+   * Aggressive playstyle: pushes high-efficiency hands and declares Riichi immediately.
+   */
+  private _selectDapaiAggressive(info?: any[]): string {
+    let dapai = super.select_dapai(info);
+    if (!dapai) return this._selectDapaiBeginner(info);
+    const clean = dapai.replace(/\*$/, '');
+    if (!dapai.endsWith('*') && this.select_lizhi(clean)) {
+      dapai = `${clean}*`;
+    }
+    return dapai;
   }
 
   /**
@@ -429,9 +725,29 @@ export class CpuPlayer extends MajiangAI {
     const n_xiangting = Majiang.Util.xiangting(this.shoupai);
     const paishu = this._suanpai?.get_paishu ? this._suanpai.get_paishu() : null;
     const paijia = this._suanpai?.make_paijia ? this._suanpai.make_paijia(this.shoupai) : () => 0;
-    const cmp = (a: string, b: string) => paijia(a) - paijia(b);
 
-    const candidates = this.get_dapai(this.shoupai).reverse().sort(cmp);
+    // Late-round survival instinct: even casual players sometimes drop Genbutsu when far from Tenpai
+    const remaining = this._model?.shan?.paishu ?? 70;
+    if (n_xiangting >= 3 && remaining < 24 && this._model?.shoupai && Math.random() < 0.45) {
+      const riichiSeats = [0, 1, 2, 3].filter(
+        (l) => l !== this._menfeng && this._model.shoupai[l]?.lizhi
+      );
+      if (riichiSeats.length > 0) {
+        const legal = this.get_dapai(this.shoupai) || [];
+        const genbutsu = legal.filter((p) =>
+          riichiSeats.some((seat) => this._model.he?.[seat]?.find(p.slice(0, 2)))
+        );
+        if (genbutsu.length > 0) {
+          return genbutsu[Math.floor(Math.random() * genbutsu.length)];
+        }
+      }
+    }
+
+    // Shuffle before sorting with slight jitter so identical honors aren't always dropped in enum order
+    const rawCandidates = [...(this.get_dapai(this.shoupai) || [])].sort(() => Math.random() - 0.5);
+    const cmp = (a: string, b: string) => paijia(a) - paijia(b);
+    const candidates = rawCandidates.sort(cmp);
+    const scored: Array<{ p: string; ev: number }> = [];
 
     for (const p of candidates) {
       if (!dapai) dapai = p;
@@ -446,9 +762,20 @@ export class CpuPlayer extends MajiangAI {
         ev = tingpai ? tingpai.length : 0;
       }
 
+      scored.push({ p, ev });
       if (ev > max) {
         max = ev;
         dapai = p;
+      } else if (ev === max && Math.random() < 0.42) {
+        dapai = p;
+      }
+    }
+
+    // Subtle human-like suboptimal choice (~10%) among early/mid-game non-Tenpai turns
+    if (n_xiangting >= 2 && scored.length >= 2 && Math.random() < 0.1) {
+      scored.sort((a, b) => b.ev - a.ev);
+      if (scored[1].ev > 0) {
+        dapai = scored[1].p;
       }
     }
 
@@ -456,7 +783,6 @@ export class CpuPlayer extends MajiangAI {
       dapai = candidates[0];
     }
 
-    // Always declare Riichi if in Tenpai and permitted
     if (this.select_lizhi(dapai)) {
       dapai += '*';
     }
@@ -468,7 +794,7 @@ export class CpuPlayer extends MajiangAI {
    * 上級ボット: けんじ (Advanced)
    * Strong defense (現物・筋牌 preference, 壁・安牌優先, 押し引き厳格).
    */
-  private _selectDapaiAdvanced(info?: any[]): string {
+  private _selectDapaiAdvanced(info?: any[], pushEvThreshold = 500): string {
     const riichiSeats: number[] = [];
     if (this._model && this._model.shoupai) {
       for (let l = 0; l < 4; l++) {
@@ -552,8 +878,8 @@ export class CpuPlayer extends MajiangAI {
           : [];
       const isGoodWait = tingpai.length >= 2;
 
-      // If hand is high value (ev >= 500) and good wait -> PUSH (全押し)!
-      if (ev >= 500 && isGoodWait) {
+      // If hand is high value (ev >= threshold) and good wait -> PUSH (全押し)!
+      if (ev >= pushEvThreshold && isGoodWait) {
         return defaultDapai;
       }
 
@@ -594,9 +920,13 @@ export class CpuPlayer extends MajiangAI {
 
 export function createCpuPlayer(seatIndex: number, options: CpuPlayerOptions = {}): CpuPlayer {
   const baseProfile = CPU_PROFILES[seatIndex] || CPU_PROFILES[1];
-  const profile: CpuProfile = options.difficultyOverride
-    ? { ...baseProfile, difficulty: options.difficultyOverride }
-    : baseProfile;
+  const profile: CpuProfile = {
+    ...baseProfile,
+    name: options.nameOverride ?? baseProfile.name,
+    shortName: options.nameOverride ?? baseProfile.shortName,
+    difficulty: options.difficultyOverride ?? baseProfile.difficulty,
+    playStyle: options.playStyleOverride ?? baseProfile.playStyle,
+  };
   return new CpuPlayer(seatIndex, profile, options);
 }
 

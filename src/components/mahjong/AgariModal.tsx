@@ -255,7 +255,7 @@ export const AgariModal: React.FC<AgariModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeTab, isGameOver, roundResult, onNextRound, onRestartGame]);
+  }, [activeTab, isGameOver, roundResult, isMultiplayerGuest, onNextRound, onRestartGame]);
 
   if (!roundResult && !finalResult && !isGameOver) {
     return null;
@@ -429,7 +429,7 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                       {/* Winner Info */}
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-600 via-yellow-600 to-slate-900 flex items-center justify-center text-xl shadow-lg ring-2 ring-amber-400/50">
-                          {winnerPlayer?.avatar?.emoji || (winnerSeat === 0 ? '👤' : '🤖')}
+                          {winnerPlayer?.avatar?.emoji || '👤'}
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5">
@@ -443,7 +443,7 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                                 ? '・ Non-Dealer'
                                 : '・子'}
                             </span>
-                            {(winnerPlayer?.isHuman ?? winnerSeat === 0) && (
+                            {(winnerPlayer?.isLocal ?? (winnerSeat === 0 && (winnerPlayer?.isHuman ?? true))) && (
                               <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                                 {isEn ? 'YOU' : 'あなた'}
                               </span>
@@ -713,7 +713,7 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                                 <span className="text-sm font-bold text-white">
                                   {formatPlayerDisplayName(p.name, lang)}
                                 </span>
-                                {p.isHuman && (
+                                {(p.isLocal ?? (p.isHuman && seatIdx === 0)) && (
                                   <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                                     {isEn ? 'YOU' : 'あなた'}
                                   </span>
@@ -914,8 +914,9 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                               ? isEn
                                 ? 'YOU'
                                 : 'あなた'
-                              : `CPU ${formatSeatName(SEAT_NAMES[seat], lang)}`),
+                              : `${isEn ? 'Player' : 'プレイヤー'} ${formatSeatName(SEAT_NAMES[seat], lang)}`),
                           isHuman: pInfo?.isHuman ?? seat === 0,
+                          isLocal: pInfo?.isLocal ?? seat === 0,
                           avatar: pInfo?.avatar,
                         };
                       })
@@ -936,6 +937,7 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                           oka,
                           totalPoint,
                           isHuman: p.isHuman,
+                          isLocal: p.isLocal,
                           avatar: p.avatar,
                         };
                       });
@@ -989,7 +991,7 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                                   <span className="text-sm sm:text-base font-black text-white">
                                     {formatPlayerDisplayName(r.name, lang)}
                                   </span>
-                                  {r.isHuman && (
+                                  {(r.isLocal ?? r.isHuman) && (
                                     <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                                       {isEn ? 'YOU' : 'あなた'}
                                     </span>
@@ -1064,8 +1066,8 @@ export const AgariModal: React.FC<AgariModalProps> = ({
                   {isEn ? 'Ranking Point Rules:' : '順位点計算ルール:'}
                 </span>{' '}
                 {isEn
-                  ? '25,000 pts starting / 30,000 pts return. 1st place receives Oka (+20 pts). Uma bonus (+15, +5, -5, -15 pts).'
-                  : '25,000点持ち / 30,000点返し。1位にオカ(+20pt)加算。ウマ順位点 (+15, +5, -5, -15)。'}
+                  ? '25,000 pts starting / 30,000 pts return. 1st place receives Oka (+20 pts). Uma bonus (+20, +10, -10, -20 pts).'
+                  : '25,000点持ち / 30,000点返し。1位にオカ(+20pt)加算。ウマ順位点 (+20, +10, -10, -20)。'}
               </div>
 
               {/* Action Buttons */}

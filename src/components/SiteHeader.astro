@@ -1,7 +1,6 @@
 ---
 import LanguagePicker from './LanguagePicker.astro';
 import { getLangFromUrl } from '../i18n/utils';
-import { Gift, Users } from 'lucide-react';
 
 interface Props {
   activeNav?: 'game' | 'guide' | 'yaku' | 'calculator' | 'shop';
@@ -16,11 +15,10 @@ const homeUrl = isEn ? '/en/' : '/';
 const guideUrl = isEn ? '/en/guide' : '/guide';
 const yakuUrl = isEn ? '/en/yaku' : '/yaku';
 const calculatorUrl = isEn ? '/en/calculator' : '/calculator';
-const shopUrl = isEn ? '/en/#characters' : '/#characters';
 ---
 
 <header class="border-b border-[#244f3c] bg-[#16382b]/95 backdrop-blur-md sticky top-0 z-50 shadow-md">
-  {/* Top Row: Brand Logo, Stats Badges, Profile, Sign In & Language */}
+  {/* Top Row: Brand Logo & Language */}
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
     {/* Left: Brand Logo */}
     <div class="flex items-center gap-3">
@@ -41,79 +39,14 @@ const shopUrl = isEn ? '/en/#characters' : '/#characters';
       </a>
     </div>
 
-    {/* Right: Currency Badges, Social, Profile Avatar, Gold Sign In & Language Switcher */}
+    {/* Right: Language Switcher */}
     <div class="flex items-center gap-2 sm:gap-3">
-      {/* Coins Badge */}
-      <div
-        title={isEn ? '20 Coins' : '所持コイン: 20'}
-        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-[#1b4333] border border-[#2b5e49] text-xs font-bold text-[#f5ebd6] shadow-inner"
-      >
-        <span class="text-[#dfbf7c] text-xs sm:text-sm">🪙</span>
-        <span>20</span>
-      </div>
-
-      {/* Bamboo/Stick Badge */}
-      <div
-        title={isEn ? '0 Bamboo Sticks' : '所持点棒: 0'}
-        class="hidden sm:inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-[#1b4333] border border-[#2b5e49] text-xs font-bold text-[#a7d8be] shadow-inner"
-      >
-        <span class="text-[#5cd698] text-xs">🎋</span>
-        <span>0</span>
-      </div>
-
-      {/* Gift Box Icon with Notification Dot */}
-      <button
-        type="button"
-        title={isEn ? 'Daily Rewards (1 available)' : 'デイリーボーナス（1件あり）'}
-        aria-label={isEn ? 'Daily Rewards' : 'デイリーボーナス'}
-        class="relative w-8 h-8 rounded-full bg-[#1b4333] hover:bg-[#235641] border border-[#2b5e49] flex items-center justify-center text-[#dfbf7c] transition-colors cursor-pointer"
-      >
-        <Gift className="w-4 h-4" />
-        <span class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-red-600 border border-[#16382b] text-[9px] font-bold text-white flex items-center justify-center">
-          1
-        </span>
-      </button>
-
-      {/* Multiplayer / Community Icon */}
-      <a
-        href={homeUrl}
-        title={isEn ? 'Online Lobby' : 'オンラインロビー'}
-        aria-label={isEn ? 'Online Lobby' : 'オンラインロビー'}
-        class="hidden md:flex w-8 h-8 rounded-full bg-[#1b4333] hover:bg-[#235641] border border-[#2b5e49] items-center justify-center text-[#dcebe1] hover:text-white transition-colors"
-      >
-        <Users className="w-4 h-4" />
-      </a>
-
-      {/* Character Profile Pill */}
-      <div
-        title={isEn ? 'Profile: Ren' : 'プレイヤー: 蓮'}
-        class="inline-flex items-center gap-1.5 pl-1 pr-2.5 sm:pr-3 py-1 rounded-full bg-[#1b4333] border border-[#2b5e49] text-xs font-bold text-[#e6f0ea]"
-      >
-        <img
-          src="/characters/ren/idle.webp"
-          alt="Avatar"
-          class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover border border-[#dfbf7c]/60"
-          loading="lazy"
-        />
-        <span class="text-[11px] sm:text-xs truncate max-w-[60px] sm:max-w-none">
-          {isEn ? 'Profile' : 'プロフィール'}
-        </span>
-      </div>
-
-      {/* Gold Sign In Button */}
-      <a
-        href={homeUrl}
-        class="min-h-[36px] sm:min-h-[40px] px-3.5 sm:px-4 py-1.5 rounded-full bg-[#dfbf7c] hover:bg-[#ebd497] text-[#17140b] font-bold text-xs sm:text-sm tracking-wide shadow-md shadow-black/30 transition-all hover:scale-105 active:scale-95 inline-flex items-center justify-center"
-      >
-        {isEn ? 'Sign in' : 'ログイン'}
-      </a>
-
       {/* Language Switcher */}
       <LanguagePicker variant="compact" />
     </div>
   </div>
 
-  {/* Second Row: Subnavigation Tabs (Play, Learn, Trainer, Leaderboards, Shop) */}
+  {/* Second Row: Subnavigation Tabs (Play, Learn, Trainer, Leaderboards) */}
   <div class="border-t border-[#1f4a38] bg-[#133226]">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <nav class="flex items-center gap-6 sm:gap-8 overflow-x-auto no-scrollbar py-2 text-xs sm:text-sm font-semibold tracking-wide" aria-label="Main Navigation">
@@ -173,21 +106,6 @@ const shopUrl = isEn ? '/en/#characters' : '/#characters';
         >
           <span>{isEn ? 'Leaderboards & Yaku' : '役一覧・段位戦 (Leaderboards)'}</span>
           {activeNav === 'yaku' && (
-            <span class="absolute -bottom-2 left-0 right-0 h-[2px] bg-[#dfbf7c] rounded-full" />
-          )}
-        </a>
-
-        {/* Tab 5: Shop */}
-        <a
-          href={shopUrl}
-          class={`py-1 transition-colors relative shrink-0 ${
-            activeNav === 'shop'
-              ? 'text-[#dfbf7c] font-bold'
-              : 'text-[#9ebbaa] hover:text-[#f0f5f1]'
-          }`}
-        >
-          <span>{isEn ? 'Shop & Characters' : 'ショップ・キャラ (Shop)'}</span>
-          {activeNav === 'shop' && (
             <span class="absolute -bottom-2 left-0 right-0 h-[2px] bg-[#dfbf7c] rounded-full" />
           )}
         </a>

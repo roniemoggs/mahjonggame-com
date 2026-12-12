@@ -1,0 +1,18 @@
+# Example Cloudflare Pages Wrangler configuration.
+# Rename to `wrangler.toml` after filling in your KV namespace ID (Option B)
+# or deploying `cloudflare/wrangler.toml` for Durable Objects (Option A).
+
+name = "mahjonggame-com"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-11"
+
+# Option A (Recommended): Strongly-consistent Durable Object binding from companion worker
+# [[durable_objects.bindings]]
+# name = "MATCHMAKER_DO"
+# class_name = "MatchmakerDurableObject"
+# script_name = "mahjong-matchmaker"
+
+# Option B: Zero-extra-worker KV binding (create via `npx wrangler kv namespace create MATCHMAKE_KV`)
+# [[kv_namespaces]]
+# binding = "MATCHMAKE_KV"
+# id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

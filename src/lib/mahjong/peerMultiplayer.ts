@@ -11,236 +11,83 @@
 
 import Majiang, { type RuleConfig, type Shoupai, type Game, type Player } from '@kobalab/majiang-core';
 import type { DataConnection } from 'peerjs';
-import { CpuPlayer, createCpuPlayer, CPU_PROFILES } from './cpuPlayer';
+import { createCpuPlayer, CPU_PROFILES, type CpuPlayer } from './cpuPlayer';
+import { soundManager } from './sound';
 import {
+  SEAT_NAMES,
   createStandardRules,
   extractHandTiles,
-  toMajiangTile,
   toStandardTile,
   parseMeld,
-} from './gameEngine';
+  getEmptyActions,
+  resolveDapaiToken,
+  markCalledDiscard,
+  computePlayerTurnActions,
+  computePlayerCallActions,
+  computePlayerChankanActions,
+  computePlayerDiscardOnlyActions,
+  computeHandInfo,
+  buildHuleRoundResult,
+  buildFinalRankingsFromEntries,
+} from './majiangHelpers';
 import type {
   AvailableActions,
-  ChiOption,
   DiscardTile,
   FinalGameResult,
-  FinalPlayerRanking,
-  GangOption,
   MahjongEvent,
   MahjongGameState,
-  Meld,
   MultiplayerPlayer,
   MultiplayerRole,
-  PengOption,
   PlayerInfo,
   RoundInfo,
   RoundResult,
-  SeatName,
-  WinningHandInfo,
-  YakuResult,
+  SeatNodeConfig,
 } from './types';
 
-const SEAT_NAMES: SeatName[] = ['東', '南', '西', '北'];
-
-function getEmptyActions(): AvailableActions {
-  return {
-    canDiscard: false,
-    discardableTiles: [],
-    riichi: { allowed: false, discardTiles: [] },
-    tsumo: false,
-    ron: false,
-    chi: [],
-    peng: [],
-    gang: [],
-    pass: false,
-    kyuushuu: false,
-  };
+function getStaticIceServers(): Array<{ urls: string | string[]; username?: string; credential?: string }> {
+  const servers: Array<{ urls: string | string[]; username?: string; credential?: string }> = [
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:global.stun.twilio.com:3478' },
+  ];
+  const turnUrl = typeof import.meta !== 'undefined' ? (import.meta as any).env?.PUBLIC_TURN_URL : undefined;
+  if (turnUrl) {
+    const turnUser = (import.meta as any).env?.PUBLIC_TURN_USERNAME;
+    const turnCred = (import.meta as any).env?.PUBLIC_TURN_CREDENTIAL;
+    servers.push({
+      urls: turnUrl,
+      ...(turnUser ? { username: turnUser } : {}),
+      ...(turnCred ? { credential: turnCred } : {}),
+    });
+  }
+  return servers;
 }
 
-/**
- * Computes legal turn actions (Discard, Riichi, Tsumo, Ankan/Kakan, Kyuushuu)
- * using Majiang.Player's authoritative rule helpers.
- */
-function computePlayerTurnActions(player: any): AvailableActions {
-  if (!player) return getEmptyActions();
-  const shoupai = player.shoupai;
-  if (!shoupai) return getEmptyActions();
-
-  const legalDapai: string[] = player.get_dapai(shoupai) || [];
-  const discardableTiles = legalDapai.map(toStandardTile);
-
-  let canTsumo = false;
+async function resolveIceServers(): Promise<Array<{ urls: string | string[]; username?: string; credential?: string }>> {
+  const fallback = getStaticIceServers();
+  if (typeof window === 'undefined' || typeof fetch !== 'function') {
+    return fallback;
+  }
+  // If explicit static TURN URL was baked into the client, keep it alongside dynamic TURN
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 2000) : null;
   try {
-    canTsumo = !!player.allow_hule(shoupai, null, null);
-  } catch {}
-
-  let riichiAllowed = false;
-  let riichiDiscards: string[] = [];
-  try {
-    const rawLizhi = player.allow_lizhi(shoupai);
-    if (Array.isArray(rawLizhi) && rawLizhi.length > 0) {
-      riichiAllowed = true;
-      riichiDiscards = rawLizhi.map(toStandardTile);
-    }
-  } catch {}
-
-  const gangOptions: GangOption[] = [];
-  try {
-    const rawGang: string[] = player.get_gang_mianzi(shoupai) || [];
-    for (const m of rawGang) {
-      const pm = parseMeld(m);
-      gangOptions.push({
-        meld: m,
-        tiles: pm.tiles,
-        type: pm.type as 'ankan' | 'kakan',
-      });
-    }
-  } catch {}
-
-  let canKyuushuu = false;
-  try {
-    canKyuushuu = !!player.allow_pingju(shoupai);
-  } catch {}
-
-  return {
-    canDiscard: true,
-    discardableTiles,
-    riichi: { allowed: riichiAllowed, discardTiles: riichiDiscards },
-    tsumo: canTsumo,
-    ron: false,
-    chi: [],
-    peng: [],
-    gang: gangOptions,
-    pass: false,
-    kyuushuu: canKyuushuu,
-  };
-}
-
-/**
- * Computes legal call actions (Ron, Chi, Pon, Daiminkan) on an opponent's discard.
- */
-function computePlayerCallActions(player: any, dapai: any): AvailableActions {
-  if (!player) return getEmptyActions();
-  const shoupai = player.shoupai;
-  if (!shoupai) return getEmptyActions();
-
-  const cleanTile = (dapai.p || '').replace(/[_*]/g, '');
-  const discardSeat = dapai.l;
-  const myMenfeng = player._menfeng ?? 0;
-  const directionChar = ['_', '+', '=', '-'][(4 + discardSeat - myMenfeng) % 4];
-
-  let canRon = false;
-  try {
-    canRon = !!player.allow_hule(shoupai, cleanTile + directionChar);
-  } catch {}
-
-  const chiOptions: ChiOption[] = [];
-  if ((discardSeat + 1) % 4 === myMenfeng) {
-    try {
-      const rawChi: string[] = player.get_chi_mianzi(shoupai, cleanTile + '-') || [];
-      for (const m of rawChi) {
-        chiOptions.push({ meld: m, tiles: parseMeld(m).tiles });
+    const res = await fetch('/api/turn-credentials', {
+      method: 'POST',
+      signal: controller?.signal,
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { iceServers?: any[] };
+      if (Array.isArray(data?.iceServers) && data.iceServers.length > 0) {
+        return [...data.iceServers, ...fallback.filter((s) => typeof s.urls === 'string' && s.urls.startsWith('turn'))];
       }
-    } catch {}
-  }
-
-  const pengOptions: PengOption[] = [];
-  try {
-    const rawPeng: string[] = player.get_peng_mianzi(shoupai, cleanTile + directionChar) || [];
-    for (const m of rawPeng) {
-      pengOptions.push({ meld: m, tiles: parseMeld(m).tiles });
     }
-  } catch {}
-
-  const gangOptions: GangOption[] = [];
-  try {
-    const rawGang: string[] = player.get_gang_mianzi(shoupai, cleanTile + directionChar) || [];
-    for (const m of rawGang) {
-      gangOptions.push({ meld: m, tiles: parseMeld(m).tiles, type: 'minkan' });
-    }
-  } catch {}
-
-  const hasAnyCall =
-    canRon || chiOptions.length > 0 || pengOptions.length > 0 || gangOptions.length > 0;
-
-  if (!hasAnyCall) return getEmptyActions();
-
-  return {
-    canDiscard: false,
-    discardableTiles: [],
-    riichi: { allowed: false, discardTiles: [] },
-    tsumo: false,
-    ron: canRon,
-    chi: chiOptions,
-    peng: pengOptions,
-    gang: gangOptions,
-    pass: true,
-    kyuushuu: false,
-  };
-}
-
-/**
- * Computes Chankan (Robbing a Kan) opportunity on an opponent's Kakan.
- */
-function computePlayerChankanActions(player: any, gang: any): AvailableActions {
-  if (!player || !gang?.m || gang.m.match(/^[mpsz]\d{4}$/)) return getEmptyActions();
-  const shoupai = player.shoupai;
-  if (!shoupai) return getEmptyActions();
-
-  const myMenfeng = player._menfeng ?? 0;
-  const d = ['_', '+', '=', '-'][(4 + gang.l - myMenfeng) % 4];
-  const rongpai = gang.m[0] + gang.m.slice(-1) + d;
-
-  let canRon = false;
-  try {
-    canRon = !!player.allow_hule(shoupai, rongpai, true);
-  } catch {}
-
-  if (!canRon) return getEmptyActions();
-
-  return {
-    canDiscard: false,
-    discardableTiles: [],
-    riichi: { allowed: false, discardTiles: [] },
-    tsumo: false,
-    ron: true,
-    chi: [],
-    peng: [],
-    gang: [],
-    pass: true,
-    kyuushuu: false,
-  };
-}
-
-/**
- * Computes discard-only actions after calling Chi or Pon.
- */
-function computePlayerDiscardOnlyActions(player: any): AvailableActions {
-  if (!player) return getEmptyActions();
-  const shoupai = player.shoupai;
-  if (!shoupai) return getEmptyActions();
-
-  let legalDapai: string[] = [];
-  try {
-    legalDapai = player.get_dapai(shoupai) || [];
-  } catch {}
-  let stdDapai = legalDapai.map(toStandardTile);
-  if (stdDapai.length === 0) {
-    stdDapai = extractHandTiles(shoupai).concealedTiles;
+  } catch {
+    // Graceful fallback to static STUN/TURN
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
-
-  return {
-    canDiscard: true,
-    discardableTiles: stdDapai,
-    riichi: { allowed: false, discardTiles: [] },
-    tsumo: false,
-    ron: false,
-    chi: [],
-    peng: [],
-    gang: [],
-    pass: false,
-    kyuushuu: false,
-  };
+  return fallback;
 }
 
 /**
@@ -249,32 +96,43 @@ function computePlayerDiscardOnlyActions(player: any): AvailableActions {
 function buildSeatPlayersInfo(
   playerIds: number[],
   mpPlayers: MultiplayerPlayer[],
-  scoresBySeat: number[]
+  scoresBySeat: number[],
+  disconnectedPids?: Set<number>,
+  myPid: number = 0,
+  isQuickMatch: boolean = false
 ): PlayerInfo[] {
   return [0, 1, 2, 3].map((seatIdx) => {
     const pid = playerIds[seatIdx] ?? seatIdx;
     const mp = mpPlayers.find((p) => p.seatIndex === pid);
-    const cpuProfile = !mp?.isHuman ? CPU_PROFILES[pid] : undefined;
+    const isDisconnected = disconnectedPids?.has(pid) ?? false;
+    const isHuman = isQuickMatch ? true : !isDisconnected && (mp?.isHuman ?? pid === 0);
+    const cpuProfile = !isQuickMatch && !isHuman ? CPU_PROFILES[pid] : undefined;
+    const image =
+      mp?.image ||
+      (mp?.avatarId ? `/characters/${mp.avatarId}/idle.webp` : undefined) ||
+      cpuProfile?.image;
     return {
       id: pid,
       name: mp?.playerName || cpuProfile?.name || `Seat ${SEAT_NAMES[seatIdx]}`,
       shortName: mp?.playerName || cpuProfile?.shortName || `Seat ${SEAT_NAMES[seatIdx]}`,
+      image,
       seat: SEAT_NAMES[seatIdx],
       seatIndex: seatIdx,
       score: scoresBySeat[seatIdx] ?? 25000,
-      isHuman: mp?.isHuman ?? pid === 0,
+      isHuman,
+      isLocal: pid === myPid,
       isDealer: seatIdx === 0,
       isRiichi: false,
       menzen: true,
       melds: [],
       discards: [],
       handCount: 13,
-      difficulty: mp?.difficulty || cpuProfile?.difficulty,
-      levelLabel: mp?.levelLabel || cpuProfile?.levelLabel,
-      title: mp?.title || cpuProfile?.title,
+      difficulty: isQuickMatch ? undefined : mp?.difficulty || mp?.cpuProfile?.difficulty || cpuProfile?.difficulty,
+      levelLabel: isQuickMatch ? undefined : mp?.levelLabel || mp?.cpuProfile?.levelLabel || cpuProfile?.levelLabel,
+      title: isQuickMatch ? undefined : mp?.title || mp?.cpuProfile?.title || cpuProfile?.title,
       avatar: mp?.avatar ||
         cpuProfile?.avatar || {
-          emoji: mp?.isHuman ? '👤' : '🤖',
+          emoji: '👤',
           bgGradient: 'from-emerald-600 via-teal-700 to-slate-900',
           ringColor: 'ring-emerald-400',
           badgeBg: 'bg-emerald-500/20 text-emerald-300',
@@ -288,148 +146,32 @@ function buildFinalGameResult(
   defenByPid: number[],
   playerIds: number[],
   mpPlayers: MultiplayerPlayer[],
-  gameType: 'tonpuu' | 'hanchan'
+  gameType: 'tonpuu' | 'hanchan',
+  disconnectedPids?: Set<number>,
+  myPid: number = 0,
+  isQuickMatch: boolean = false
 ): FinalGameResult {
   const entries = [0, 1, 2, 3].map((pid) => {
     const seatIdx = playerIds.indexOf(pid);
     const seat = seatIdx >= 0 ? seatIdx : pid;
     const mp = mpPlayers.find((p) => p.seatIndex === pid);
-    const cpuProfile = !mp?.isHuman ? CPU_PROFILES[pid] : undefined;
+    const isHuman = isQuickMatch ? true : !(disconnectedPids?.has(pid) ?? false) && (mp?.isHuman ?? pid === 0);
+    const cpuProfile = !isQuickMatch && !isHuman ? CPU_PROFILES[pid] : undefined;
     return {
       pid,
       seat,
       score: defenByPid[pid] ?? 25000,
       name: mp?.playerName || cpuProfile?.name || `Seat ${SEAT_NAMES[seat]}`,
-      isHuman: mp?.isHuman ?? pid === 0,
+      isHuman,
+      isLocal: pid === myPid,
       avatar: mp?.avatar || cpuProfile?.avatar,
     };
   });
 
-  entries.sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    return a.pid - b.pid;
-  });
-
-  const UMA_POINTS = [20, 10, -10, -20];
-  const OKA_POINTS = [20, 0, 0, 0];
-
-  const rankings: FinalPlayerRanking[] = entries.map((p, rankIndex) => {
-    const rawPoint = (p.score - 30000) / 1000;
-    const uma = UMA_POINTS[rankIndex];
-    const oka = OKA_POINTS[rankIndex];
-    const totalPoint = parseFloat((rawPoint + uma + oka).toFixed(1));
-    return {
-      rank: rankIndex + 1,
-      seat: p.seat,
-      name: p.name,
-      score: p.score,
-      rawPoint: parseFloat(rawPoint.toFixed(1)),
-      uma,
-      oka,
-      totalPoint,
-      isHuman: p.isHuman,
-      avatar: p.avatar,
-    };
-  });
-
-  return { rankings, gameType };
+  return buildFinalRankingsFromEntries(entries, gameType);
 }
 
-function buildHuleRoundResult(
-  hule: any,
-  currentScores: number[],
-  doraIndicators: string[],
-  players: PlayerInfo[],
-  lastDiscardTile: string | undefined,
-  shoupaiModel: any[] | undefined,
-  revealedHandsInput?: RoundResult['revealedHands'],
-  isTobi: boolean = false
-): RoundResult {
-  const winnerSeat: number = hule.l ?? 0;
-  const loserSeat: number | undefined =
-    hule.baojia !== null && hule.baojia !== undefined ? hule.baojia : undefined;
-
-  const winnerName = players[winnerSeat]?.name || `席 ${SEAT_NAMES[winnerSeat]}`;
-  const loserName = loserSeat !== undefined ? players[loserSeat]?.name : undefined;
-
-  const yaku: YakuResult[] = Array.isArray(hule.hupai)
-    ? hule.hupai.map((h: any) => ({ name: h.name, han: h.fanshu }))
-    : [];
-
-  const deltaScores: number[] = hule.fenpei || [0, 0, 0, 0];
-
-  let winnerConcealed: string[] = [];
-  let winnerMelds: Meld[] = [];
-  let winTile = '';
-  if (loserSeat !== undefined) {
-    winTile = lastDiscardTile || '';
-  }
-
-  if (hule.shoupai) {
-    try {
-      const winnerShoupai = Majiang.Shoupai.fromString(hule.shoupai);
-      const extracted = extractHandTiles(winnerShoupai);
-      winnerConcealed = extracted.concealedTiles;
-      winnerMelds = extracted.melds;
-      if (!winTile && extracted.tsumoTile) {
-        winTile = extracted.tsumoTile;
-      }
-    } catch {}
-  } else if (shoupaiModel?.[winnerSeat]) {
-    try {
-      const extracted = extractHandTiles(shoupaiModel[winnerSeat]);
-      winnerConcealed = extracted.concealedTiles;
-      winnerMelds = extracted.melds;
-      if (!winTile && extracted.tsumoTile) {
-        winTile = extracted.tsumoTile;
-      }
-    } catch {}
-  }
-
-  const winnerIsRiichi =
-    !!players[winnerSeat]?.isRiichi || yaku.some((y) => y.name.includes('立直'));
-
-  const uraDoraIndicators =
-    Array.isArray(hule.fubaopai) && winnerIsRiichi
-      ? hule.fubaopai.map(toStandardTile)
-      : undefined;
-
-  const winningHand: WinningHandInfo = {
-    seat: winnerSeat,
-    playerName: winnerName,
-    isDealer: winnerSeat === 0,
-    isRiichi: winnerIsRiichi,
-    concealedTiles: winnerConcealed,
-    winTile: winTile || winnerConcealed[winnerConcealed.length - 1] || '1m',
-    winType: loserSeat !== undefined ? 'ron' : 'tsumo',
-    melds: winnerMelds,
-    doraIndicators: [...doraIndicators],
-    uraDoraIndicators,
-  };
-
-  return {
-    type: 'hule',
-    name: loserSeat !== undefined ? 'ロン和了' : 'ツモ和了',
-    winnerSeat,
-    winnerName,
-    loserSeat,
-    loserName,
-    han: hule.fanshu,
-    fu: hule.fu,
-    damanguan: hule.damanguan,
-    points: hule.defen,
-    yaku,
-    deltaScores,
-    initialScores: [...currentScores],
-    doraIndicators: [...doraIndicators],
-    uraDoraIndicators,
-    winTile: winningHand.winTile,
-    winType: winningHand.winType,
-    winningHand,
-    revealedHands: revealedHandsInput,
-    isGameOver: isTobi,
-  };
-}
+// buildHuleRoundResult is imported from ./majiangHelpers
 
 // Client-safe PeerJS dynamic import
 async function getPeerClass() {
@@ -472,6 +214,7 @@ export interface PeerNetworkMessage {
  */
 export interface PeerMultiplayerSession {
   readonly isHost: boolean;
+  readonly isQuickMatch: boolean;
   readonly mySeatIndex: number;
   readonly myMenfeng: number;
   readonly myRole: MultiplayerRole;
@@ -484,8 +227,8 @@ export interface PeerMultiplayerSession {
   onEvent(listener: (event: MahjongEvent) => void): () => void;
   onStatusChange(listener: (status: MultiplayerSessionStatus) => void): () => void;
 
-  discard(tile: string): void;
-  declareRiichi(tile: string): void;
+  discard(tile: string, isTsumogiri?: boolean): void;
+  declareRiichi(tile: string, isTsumogiri?: boolean): void;
   declareTsumo(): void;
   declareRon(): void;
   callChi(meld: string): void;
@@ -564,8 +307,10 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
   }
 
   action(msg: any, callback?: (reply?: any) => void) {
-    this._pendingCallback = callback;
-    this._lastMsg = msg;
+    if (callback) {
+      this._pendingCallback = callback;
+      this._lastMsg = msg;
+    }
     // Keep shadow CPU synchronized without giving it a callback
     try {
       this._fallbackCpu.action(msg);
@@ -850,20 +595,23 @@ class RemoteGuestPlayerProxy extends Majiang.Player {
  */
 export class MahjongHostAuthority implements PeerMultiplayerSession {
   public readonly isHost = true;
-  public readonly mySeatIndex = 0;
+  public readonly isQuickMatch: boolean;
+  public readonly mySeatIndex: number;
   public readonly myRole: MultiplayerRole = 'host';
   public readonly roomCode: string;
   public readonly players: MultiplayerPlayer[];
 
+  private _seatNodes: SeatNodeConfig[];
   private _peer: any = null;
   private _status: MultiplayerSessionStatus = 'connecting';
   private _game: Game | null = null;
   private _rule: RuleConfig;
   private _humanHostPlayer: any = null;
-  private _myMenfeng: number = 0;
+  private _myMenfeng: number;
   private _playerIds: number[] = [0, 1, 2, 3];
   private _guestProxies: Map<number, RemoteGuestPlayerProxy> = new Map();
   private _cpuPlayers: Map<number, CpuPlayer> = new Map();
+  private _disconnectedPids: Set<number> = new Set();
   private _state: MahjongGameState;
   private _stateListeners: Set<(state: MahjongGameState) => void> = new Set();
   private _eventListeners: Set<(event: MahjongEvent) => void> = new Set();
@@ -874,9 +622,17 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     players: MultiplayerPlayer[];
     gameMode: 'tonpuu' | 'hanchan';
     hostPeerId: string;
+    mySeatIndex?: number;
+    isQuickMatch?: boolean;
+    seatNodes?: SeatNodeConfig[];
   }) {
     this.roomCode = options.roomCode;
-    this.players = options.players;
+    this.isQuickMatch = Boolean(options.isQuickMatch);
+    this.players = [...options.players].sort((a, b) => a.seatIndex - b.seatIndex);
+    this._seatNodes = options.seatNodes || [];
+    const hostAssignment = this.players.find((p) => p.role === 'host');
+    this.mySeatIndex = options.mySeatIndex ?? hostAssignment?.seatIndex ?? 0;
+    this._myMenfeng = this.mySeatIndex;
     this._rule = createStandardRules({ gameType: options.gameMode });
     this._state = this.getInitialState(options.gameMode);
   }
@@ -949,6 +705,10 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     this._stateListeners.forEach((l) => l(this._state));
   }
 
+  private dispatchEvent(event: MahjongEvent) {
+    this._eventListeners.forEach((l) => l(event));
+  }
+
   private broadcast(msg: PeerNetworkMessage) {
     this._guestProxies.forEach((proxy) => {
       if (proxy.conn && proxy.conn.open) {
@@ -959,75 +719,120 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     });
   }
 
+  private isLocalAgentSeat(seatIndex: number): boolean {
+    if (seatIndex === this.mySeatIndex) return false;
+    const node = this._seatNodes.find((n) => n.seatIndex === seatIndex);
+    if (node) return node.mode === 'local';
+    const assignment = this.players.find((p) => p.seatIndex === seatIndex);
+    return !(assignment?.isHuman ?? false);
+  }
+
   /**
    * Initializes PeerJS listener and launches the match once remote human guests are connected
    */
   public async init(peerInstance?: any): Promise<void> {
-    const myAssignment = this.players.find((p) => p.seatIndex === 0);
+    const remoteGuests = this.players.filter(
+      (p) => p.seatIndex !== this.mySeatIndex && !this.isLocalAgentSeat(p.seatIndex) && p.isHuman
+    );
+
+    // When all other seats are local agents (e.g. solo Quick Match or bot-filled private room),
+    // skip external PeerJS signaling so the table starts instantaneously and reliably.
+    if (remoteGuests.length === 0 && !peerInstance) {
+      this.setStatus('waiting_for_players');
+      this.checkStartGame();
+      return;
+    }
+
+    const myAssignment =
+      this.players.find((p) => p.seatIndex === this.mySeatIndex) ||
+      this.players.find((p) => p.role === 'host');
     const hostPeerId = myAssignment?.peerId || `mahjong_host_${this.roomCode}_${Date.now()}`;
 
     if (peerInstance) {
       this._peer = peerInstance;
     } else {
-      const PeerClass = await getPeerClass();
+      const [PeerClass, iceServers] = await Promise.all([getPeerClass(), resolveIceServers()]);
       this._peer = new PeerClass(hostPeerId, {
         debug: 1,
         config: {
-          iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:global.stun.twilio.com:3478' },
-          ],
+          iceServers,
         },
       });
     }
 
-    this._peer.on('open', () => {
-      this.setStatus('waiting_for_players');
-      this.checkStartGame();
-    });
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const openTimeout = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          this.setStatus('error');
+          reject(new Error('Host PeerJS signaling open timeout'));
+        }
+      }, 15000);
 
-    this._peer.on('connection', (conn: DataConnection) => {
-      conn.on('data', (raw: unknown) => {
-        const msg = raw as PeerNetworkMessage;
-        if (msg.type === 'join') {
-          const seat = msg.seatIndex ?? 1;
-          const proxy = new RemoteGuestPlayerProxy(seat, conn, this);
-          this._guestProxies.set(seat, proxy);
-
-          conn.send({
-            type: 'join_ack',
-            seatIndex: seat,
-            data: {
-              roomCode: this.roomCode,
-              players: this.players,
-            },
-          });
-
-          this.checkStartGame();
+      this._peer.on('open', () => {
+        clearTimeout(openTimeout);
+        this.setStatus('waiting_for_players');
+        this.checkStartGame();
+        if (!settled) {
+          settled = true;
+          resolve();
         }
       });
 
-      conn.on('close', () => {
-        // Find disconnected seat
-        for (const [seat, proxy] of this._guestProxies.entries()) {
-          if (proxy.conn === conn) {
-            console.warn(`[Host] Guest at seat ${seat} disconnected. Hot-swapping to CPU bot!`);
-            this.hotSwapGuestToCpu(seat);
-            break;
+      this._peer.on('connection', (conn: DataConnection) => {
+        conn.on('data', (raw: unknown) => {
+          const msg = raw as PeerNetworkMessage;
+          if (msg.type === 'join') {
+            const seat = msg.seatIndex ?? 1;
+            const existing = this._guestProxies.get(seat);
+            if (existing && existing.conn === conn) return;
+
+            const proxy = new RemoteGuestPlayerProxy(seat, conn, this);
+            this._guestProxies.set(seat, proxy);
+
+            conn.send({
+              type: 'join_ack',
+              seatIndex: seat,
+              data: {
+                roomCode: this.roomCode,
+                players: this.players,
+              },
+            });
+
+            this.checkStartGame();
           }
+        });
+
+        conn.on('close', () => {
+          for (const [seat, proxy] of this._guestProxies.entries()) {
+            if (proxy.conn === conn) {
+              console.warn(`[Host] Guest at pid ${seat} disconnected. Hot-swapping to CPU bot!`);
+              this.hotSwapGuestToCpu(seat);
+              break;
+            }
+          }
+        });
+      });
+
+      this._peer.on('error', (err: any) => {
+        console.error('[Host] PeerJS error:', err);
+        if (!settled) {
+          clearTimeout(openTimeout);
+          settled = true;
+          this.setStatus('error');
+          reject(err);
         }
       });
-    });
-
-    this._peer.on('error', (err: any) => {
-      console.error('[Host] PeerJS error:', err);
     });
   }
 
   private checkStartGame() {
-    // Check if all human guests have connected
-    const humanGuests = this.players.filter((p) => p.seatIndex !== 0 && p.isHuman);
-    const allConnected = humanGuests.every((g) => this._guestProxies.has(g.seatIndex));
+    // Check if all remote human guests have connected
+    const remoteGuests = this.players.filter(
+      (p) => p.seatIndex !== this.mySeatIndex && !this.isLocalAgentSeat(p.seatIndex) && p.isHuman
+    );
+    const allConnected = remoteGuests.every((g) => this._guestProxies.has(g.seatIndex));
 
     if (allConnected && this._status !== 'playing') {
       this.setStatus('ready');
@@ -1035,15 +840,16 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     }
   }
 
-  private hotSwapGuestToCpu(seatIndex: number) {
-    const proxy = this._guestProxies.get(seatIndex);
-    const cpu = proxy?.fallbackCpu || createCpuPlayer(seatIndex, { delayMs: 600 });
-    this._cpuPlayers.set(seatIndex, cpu);
-    this._guestProxies.delete(seatIndex);
+  private hotSwapGuestToCpu(pid: number) {
+    this._disconnectedPids.add(pid);
+    const proxy = this._guestProxies.get(pid);
+    const cpu = proxy?.fallbackCpu || createCpuPlayer(pid, { delayMs: 650 });
+    this._cpuPlayers.set(pid, cpu);
+    this._guestProxies.delete(pid);
 
     // Replace player reference inside running Majiang.Game so future turns run on CPU
     if (this._game && Array.isArray((this._game as any)._players)) {
-      (this._game as any)._players[seatIndex] = cpu;
+      (this._game as any)._players[pid] = cpu;
     }
 
     // Flush any pending callback on the disconnected proxy via the shadow CPU
@@ -1051,14 +857,24 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
       proxy.takeOverWithFallbackCpu();
     }
 
-    // Notify other players
-    this.broadcast({
-      type: 'player_disconnected',
-      seatIndex,
-      data: {
-        message: `座席 ${SEAT_NAMES[seatIndex]} のプレイヤーが切断されたため、CPUボットが代打に入りました。`,
-      },
-    });
+    if (!this.isQuickMatch) {
+      const updatedPlayers = this._state.players.map((p) =>
+        p.id === pid ? { ...p, isHuman: false } : p
+      );
+      this.updateState({ players: updatedPlayers });
+
+      const currentSeatIdx = this.getCurrentPlayerIds().indexOf(pid);
+      const seatLabel = SEAT_NAMES[currentSeatIdx >= 0 ? currentSeatIdx : pid];
+
+      // Notify other players in private rooms
+      this.broadcast({
+        type: 'player_disconnected',
+        seatIndex: pid,
+        data: {
+          message: `座席 ${seatLabel} のプレイヤーが切断されたため、CPUボットが代打に入りました。`,
+        },
+      });
+    }
   }
 
   private startGame() {
@@ -1074,8 +890,14 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
         this._authority = authority;
       }
 
+      get hasPendingCallback() {
+        return !!this._pendingCb;
+      }
+
       action(msg: any, callback?: (reply?: any) => void) {
-        this._pendingCb = callback;
+        if (callback) {
+          this._pendingCb = callback;
+        }
         super.action(msg, callback);
       }
 
@@ -1161,16 +983,26 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
 
     this._humanHostPlayer = new HostHumanPlayer(this);
 
-    // Build the 4 players for Majiang.Game
-    const majiangPlayers: Player[] = [this._humanHostPlayer];
+    // Build the 4 players for Majiang.Game indexed by seatIndex (0..3)
+    const majiangPlayers: Player[] = [];
 
-    for (let i = 1; i < 4; i++) {
+    for (let i = 0; i < 4; i++) {
+      if (i === this.mySeatIndex) {
+        majiangPlayers.push(this._humanHostPlayer);
+        continue;
+      }
       const assignment = this.players.find((p) => p.seatIndex === i);
-      if (assignment?.isHuman && this._guestProxies.has(i)) {
+      if (!this.isLocalAgentSeat(i) && this._guestProxies.has(i)) {
         majiangPlayers.push(this._guestProxies.get(i)!);
       } else {
-        // CPU Bot
-        const cpu = createCpuPlayer(i, { delayMs: 600 });
+        const node = this._seatNodes.find((n) => n.seatIndex === i);
+        const cp = assignment?.cpuProfile;
+        const cpu = createCpuPlayer(i, {
+          nameOverride: cp?.name || assignment?.playerName,
+          delayMs: node?.pace ?? cp?.delayMs ?? 540 + Math.floor(Math.random() * 540),
+          difficultyOverride: node?.tier ?? cp?.difficulty ?? assignment?.difficulty,
+          playStyleOverride: node?.style ?? cp?.playStyle,
+        });
         this._cpuPlayers.set(i, cpu);
         majiangPlayers.push(cpu);
       }
@@ -1182,7 +1014,9 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
       this._rule
     );
 
-    this._game.model.player = this.players.map((p) => p.playerName);
+    this._game.model.player = [0, 1, 2, 3].map(
+      (i) => this.players.find((p) => p.seatIndex === i)?.playerName || `Player ${i + 1}`
+    );
     this._game._speed = 1;
     this._game._dwell = 250;
 
@@ -1199,6 +1033,11 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     this.broadcast({
       type: 'table_sync',
       data: { type: 'kaiju', ...kaiju },
+    });
+    this.dispatchEvent({
+      type: 'game_start',
+      title: kaiju.title || '麻雀ゲーム',
+      players: kaiju.player || this.players.map((p) => p.playerName),
     });
   }
 
@@ -1230,31 +1069,39 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     };
 
     const scores = [...(qipai.defen || [25000, 25000, 25000, 25000])];
-    const players = buildSeatPlayersInfo(playerIds, this.players, scores);
+    const players = buildSeatPlayersInfo(
+      playerIds,
+      this.players,
+      scores,
+      this._disconnectedPids,
+      this.mySeatIndex,
+      this.isQuickMatch
+    );
 
     const myShoupaiStr = qipai.shoupai?.[myMenfeng] || '';
     const myShoupai = myShoupaiStr ? Majiang.Shoupai.fromString(myShoupaiStr) : this._humanHostPlayer?.shoupai;
-    const handInfo = myShoupai
-      ? extractHandTiles(myShoupai)
-      : { tiles: [], concealedTiles: [], tsumoTile: null, melds: [] };
+    const myHand = computeHandInfo(myShoupai);
+    const doraIndicator = toStandardTile(qipai.baopai);
 
     this.updateState({
       round,
       scores,
       players,
-      doraIndicators: [toStandardTile(qipai.baopai)],
+      doraIndicators: [doraIndicator],
       discards: [[], [], [], []],
       melds: [[], [], [], []],
       remainingTiles: 70,
       activeTurn: 0,
       roundResult: null,
-      myHand: {
-        ...handInfo,
-        isTenpai: false,
-        shanten: 8,
-        waits: [],
-      },
+      myHand,
       availableActions: getEmptyActions(),
+    });
+
+    this.dispatchEvent({
+      type: 'round_start',
+      round,
+      scores,
+      doraIndicator,
     });
   }
 
@@ -1272,18 +1119,17 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
       players,
     };
 
-    if (zimo.l === this._myMenfeng) {
-      const shoupai = this._humanHostPlayer?.shoupai;
-      if (shoupai) {
-        const hand = extractHandTiles(shoupai);
-        patch.myHand = {
-          ...this._state.myHand,
-          ...hand,
-        };
-      }
+    if (zimo.l === this._myMenfeng && this._humanHostPlayer?.shoupai) {
+      patch.myHand = computeHandInfo(this._humanHostPlayer.shoupai);
     }
 
     this.updateState(patch);
+    this.dispatchEvent({
+      type: 'zimo',
+      player: zimo.l,
+      tile: zimo.p ? toStandardTile(zimo.p) : undefined,
+      remainingTiles: remaining,
+    });
   }
 
   private handleHostDapai(dapai: any) {
@@ -1323,26 +1169,29 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     };
 
     if (dapai.l === this._myMenfeng && this._humanHostPlayer?.shoupai) {
-      const hand = extractHandTiles(this._humanHostPlayer.shoupai);
-      patch.myHand = { ...this._state.myHand, ...hand };
+      patch.myHand = computeHandInfo(this._humanHostPlayer.shoupai);
     }
 
     this.updateState(patch);
+    soundManager.playTileDiscard();
+    this.dispatchEvent({
+      type: 'dapai',
+      player: dapai.l,
+      tile: stdTile,
+      isRiichi,
+      isTsumogiri,
+    });
+    if (isRiichi) {
+      soundManager.playRiichi();
+      this.dispatchEvent({ type: 'riichi_declared', player: dapai.l });
+    }
   }
 
   private handleHostFulou(fulou: any) {
     const seat = fulou.l;
     const meldObj = parseMeld(fulou.m);
 
-    const lastSeat = (seat + '_-=+'.indexOf(fulou.m.match(/[\+\=\-]/)?.[0] || ' ')) % 4;
-    const newDiscards = this._state.discards.map((row, idx) => {
-      if (idx === lastSeat && row.length > 0) {
-        const updated = [...row];
-        updated[updated.length - 1] = { ...updated[updated.length - 1], isCalled: true };
-        return updated;
-      }
-      return row;
-    });
+    const newDiscards = markCalledDiscard(this._state.discards, seat, fulou.m);
 
     const newMelds = this._state.melds.map((mList, idx) =>
       idx === seat ? [...mList, meldObj] : mList
@@ -1362,11 +1211,12 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     };
 
     if (seat === this._myMenfeng && this._humanHostPlayer?.shoupai) {
-      const hand = extractHandTiles(this._humanHostPlayer.shoupai);
-      patch.myHand = { ...this._state.myHand, ...hand };
+      patch.myHand = computeHandInfo(this._humanHostPlayer.shoupai);
     }
 
     this.updateState(patch);
+    soundManager.playCall();
+    this.dispatchEvent({ type: 'fulou', player: seat, meld: meldObj });
   }
 
   private handleHostGang(gang: any) {
@@ -1395,11 +1245,12 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     };
 
     if (seat === this._myMenfeng && this._humanHostPlayer?.shoupai) {
-      const hand = extractHandTiles(this._humanHostPlayer.shoupai);
-      patch.myHand = { ...this._state.myHand, ...hand };
+      patch.myHand = computeHandInfo(this._humanHostPlayer.shoupai);
     }
 
     this.updateState(patch);
+    soundManager.playCall();
+    this.dispatchEvent({ type: 'gang', player: seat, meld: meldObj });
   }
 
   private handleHostKaigang(kaigang: any) {
@@ -1407,6 +1258,7 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
     this.updateState({
       doraIndicators: [...this._state.doraIndicators, dora],
     });
+    this.dispatchEvent({ type: 'kaigang', doraIndicator: dora });
   }
 
   private handleHostHule(hule: any) {
@@ -1425,12 +1277,14 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
       isTobi
     );
 
+    soundManager.playWin();
     this.updateState({
       gameStatus: 'round_end',
       scores: newScores,
       roundResult,
       availableActions: getEmptyActions(),
     });
+    this.dispatchEvent({ type: 'round_end', result: roundResult });
   }
 
   private handleHostPingju(pingju: any) {
@@ -1448,12 +1302,14 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
       isGameOver: isTobi,
     };
 
+    soundManager.playRyukyoku();
     this.updateState({
       gameStatus: 'round_end',
       scores: newScores,
       roundResult,
       availableActions: getEmptyActions(),
     });
+    this.dispatchEvent({ type: 'round_end', result: roundResult });
   }
 
   private handleHostJieju(paipu: any) {
@@ -1467,15 +1323,24 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
       defenByPid,
       playerIds,
       this.players,
-      this._state.round.gameType
+      this._state.round.gameType,
+      this._disconnectedPids,
+      this.mySeatIndex,
+      this.isQuickMatch
     );
 
+    soundManager.playGameOver();
     this.updateState({
       scores: seatScores,
       finalResult,
       roundResult: this._state.roundResult ? { ...this._state.roundResult, isGameOver: true } : null,
       gameStatus: 'game_over',
       availableActions: getEmptyActions(),
+    });
+    this.dispatchEvent({
+      type: 'game_over',
+      finalScores: seatScores,
+      ranks: finalResult.rankings.map((r) => r.rank),
     });
   }
 
@@ -1509,14 +1374,14 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
   }
 
   // UI Commands (Host Actions)
-  public discard(tile: string) {
-    const mjTile = toMajiangTile(tile);
+  public discard(tile: string, isTsumogiri = false) {
+    const mjTile = resolveDapaiToken(this._humanHostPlayer, tile, isTsumogiri, false);
     this.updateState({ availableActions: this.emptyActions() });
     this._humanHostPlayer?.reply({ dapai: mjTile });
   }
 
-  public declareRiichi(tile: string) {
-    const mjTile = toMajiangTile(tile) + '*';
+  public declareRiichi(tile: string, isTsumogiri = false) {
+    const mjTile = resolveDapaiToken(this._humanHostPlayer, tile, isTsumogiri, true);
     this.updateState({ availableActions: this.emptyActions() });
     this._humanHostPlayer?.reply({ dapai: mjTile });
   }
@@ -1567,7 +1432,7 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
         roundResult: null,
         availableActions: this.emptyActions(),
       });
-      if (this._humanHostPlayer?.reply) {
+      if (this._humanHostPlayer?.hasPendingCallback) {
         this._humanHostPlayer.reply({});
       } else {
         this._game.last();
@@ -1605,31 +1470,38 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
   }
 
   private getInitialState(gameMode: 'tonpuu' | 'hanchan'): MahjongGameState {
-    const initialPlayers: PlayerInfo[] = this.players.map((p, idx) => ({
-      id: idx,
-      name: p.playerName,
-      shortName: p.playerName,
-      seat: SEAT_NAMES[idx],
-      seatIndex: idx,
-      score: 25000,
-      isHuman: p.isHuman,
-      isDealer: idx === 0,
-      isRiichi: false,
-      menzen: true,
-      melds: [],
-      discards: [],
-      handCount: 13,
-      difficulty: p.difficulty,
-      levelLabel: p.levelLabel,
-      title: p.title,
-      avatar: p.avatar || {
-        emoji: p.isHuman ? '👤' : '🤖',
-        bgGradient: 'from-emerald-600 via-teal-700 to-slate-900',
-        ringColor: 'ring-emerald-400',
-        badgeBg: 'bg-emerald-500/20 text-emerald-300',
-        textColor: 'text-emerald-300',
-      },
-    }));
+    const initialPlayers: PlayerInfo[] = [0, 1, 2, 3].map((idx) => {
+      const p = this.players.find((pl) => pl.seatIndex === idx) || this.players[idx];
+      const image =
+        p?.image || (p?.avatarId ? `/characters/${p.avatarId}/idle.webp` : undefined);
+      return {
+        id: idx,
+        name: p?.playerName || `Seat ${SEAT_NAMES[idx]}`,
+        shortName: p?.playerName || `Seat ${SEAT_NAMES[idx]}`,
+        image,
+        seat: SEAT_NAMES[idx],
+        seatIndex: idx,
+        score: 25000,
+        isHuman: this.isQuickMatch ? true : (p?.isHuman ?? false),
+        isLocal: idx === this.mySeatIndex,
+        isDealer: idx === 0,
+        isRiichi: false,
+        menzen: true,
+        melds: [],
+        discards: [],
+        handCount: 13,
+        difficulty: this.isQuickMatch ? undefined : p?.difficulty,
+        levelLabel: this.isQuickMatch ? undefined : p?.levelLabel,
+        title: this.isQuickMatch ? undefined : p?.title,
+        avatar: p?.avatar || {
+          emoji: '👤',
+          bgGradient: 'from-emerald-600 via-teal-700 to-slate-900',
+          ringColor: 'ring-emerald-400',
+          badgeBg: 'bg-emerald-500/20 text-emerald-300',
+          textColor: 'text-emerald-300',
+        },
+      };
+    });
 
     return {
       gameStatus: 'idle',
@@ -1680,6 +1552,7 @@ export class MahjongHostAuthority implements PeerMultiplayerSession {
  */
 export class MahjongGuestClient implements PeerMultiplayerSession {
   public readonly isHost = false;
+  public readonly isQuickMatch: boolean;
   public readonly mySeatIndex: number;
   public readonly myRole: MultiplayerRole = 'guest';
   public readonly roomCode: string;
@@ -1697,6 +1570,8 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
   private _myShoupai: Shoupai | null = null;
   private _myMenfeng: number;
   private _playerIds: number[] = [0, 1, 2, 3];
+  private _rule: RuleConfig;
+  private _disconnectedPids: Set<number> = new Set();
   private _heartbeatTimer?: ReturnType<typeof setInterval>;
 
   constructor(options: {
@@ -1706,13 +1581,16 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
     ticketId: string;
     players: MultiplayerPlayer[];
     gameMode: 'tonpuu' | 'hanchan';
+    isQuickMatch?: boolean;
   }) {
     this.roomCode = options.roomCode;
+    this.isQuickMatch = Boolean(options.isQuickMatch);
     this.mySeatIndex = options.seatIndex;
     this._myMenfeng = options.seatIndex;
     this._hostPeerId = options.hostPeerId;
     this._ticketId = options.ticketId;
-    this.players = options.players;
+    this.players = [...options.players].sort((a, b) => a.seatIndex - b.seatIndex);
+    this._rule = createStandardRules({ gameType: options.gameMode });
     this._state = this.getInitialState(options.gameMode);
   }
 
@@ -1755,8 +1633,12 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
     this._stateListeners.forEach((l) => l(this._state));
   }
 
+  private dispatchEvent(event: MahjongEvent) {
+    this._eventListeners.forEach((l) => l(event));
+  }
+
   public async connect(): Promise<void> {
-    const PeerClass = await getPeerClass();
+    const [PeerClass, iceServers] = await Promise.all([getPeerClass(), resolveIceServers()]);
     this.setStatus('connecting');
 
     const myAssignment = this.players.find((p) => p.seatIndex === this.mySeatIndex);
@@ -1765,57 +1647,131 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
     this._peer = new PeerClass(guestPeerId, {
       debug: 1,
       config: {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:global.stun.twilio.com:3478' },
-        ],
+        iceServers,
       },
     });
 
-    this._peer.on('open', () => {
-      const conn = this._peer.connect(this._hostPeerId, { reliable: true });
-      this._conn = conn;
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      let attempts = 0;
+      const maxAttempts = 5;
+      let retryTimer: ReturnType<typeof setTimeout> | null = null;
+      let connOpenTimer: ReturnType<typeof setTimeout> | null = null;
 
-      conn.on('open', () => {
-        this.setStatus('ready');
-        // Send handshake
-        conn.send({
-          type: 'join',
-          seatIndex: this.mySeatIndex,
-          data: {
-            ticketId: this._ticketId,
-          },
-        });
-        if (this._heartbeatTimer) clearInterval(this._heartbeatTimer);
-        this._heartbeatTimer = setInterval(() => {
-          if (this._conn && this._conn.open) {
+      const cleanupTimers = () => {
+        if (retryTimer) {
+          clearTimeout(retryTimer);
+          retryTimer = null;
+        }
+        if (connOpenTimer) {
+          clearTimeout(connOpenTimer);
+          connOpenTimer = null;
+        }
+      };
+
+      const attemptConnect = () => {
+        if (settled || !this._peer || this._peer.destroyed) return;
+        attempts++;
+
+        try {
+          if (this._conn) {
             try {
-              this._conn.send({ type: 'ping', timestamp: Date.now() });
+              this._conn.close();
             } catch {}
           }
-        }, 10000);
-      });
 
-      conn.on('data', (raw: unknown) => {
-        this.handleHostMessage(raw as PeerNetworkMessage);
-      });
+          const conn = this._peer.connect(this._hostPeerId, { reliable: true });
+          this._conn = conn;
 
-      conn.on('close', () => {
-        if (this._heartbeatTimer) {
-          clearInterval(this._heartbeatTimer);
-          this._heartbeatTimer = undefined;
+          if (connOpenTimer) clearTimeout(connOpenTimer);
+          connOpenTimer = setTimeout(() => {
+            if (!settled && (!conn || !conn.open)) {
+              scheduleRetry('Connection open timeout');
+            }
+          }, 3000);
+
+          conn.on('open', () => {
+            cleanupTimers();
+            this.setStatus('ready');
+            conn.send({
+              type: 'join',
+              seatIndex: this.mySeatIndex,
+              data: {
+                ticketId: this._ticketId,
+              },
+            });
+            if (this._heartbeatTimer) clearInterval(this._heartbeatTimer);
+            this._heartbeatTimer = setInterval(() => {
+              if (this._conn && this._conn.open) {
+                try {
+                  this._conn.send({ type: 'ping', timestamp: Date.now() });
+                } catch {}
+              }
+            }, 10000);
+
+            if (!settled) {
+              settled = true;
+              resolve();
+            }
+          });
+
+          conn.on('data', (raw: unknown) => {
+            this.handleHostMessage(raw as PeerNetworkMessage);
+          });
+
+          conn.on('close', () => {
+            if (!settled) return;
+            if (this._heartbeatTimer) {
+              clearInterval(this._heartbeatTimer);
+              this._heartbeatTimer = undefined;
+            }
+            this.setStatus('disconnected');
+          });
+
+          conn.on('error', (err: any) => {
+            console.error('[Guest] Connection error:', err);
+            if (!settled) {
+              scheduleRetry(err?.message || 'Connection error');
+            }
+          });
+        } catch (err: any) {
+          scheduleRetry(err?.message || 'Connect exception');
         }
-        this.setStatus('disconnected');
+      };
+
+      const scheduleRetry = (reason: string) => {
+        if (settled) return;
+        if (attempts >= maxAttempts) {
+          cleanupTimers();
+          settled = true;
+          this.setStatus('error');
+          reject(new Error(`Unable to connect to host (${reason})`));
+          return;
+        }
+        const delayMs = 600 * attempts;
+        if (retryTimer) clearTimeout(retryTimer);
+        retryTimer = setTimeout(attemptConnect, delayMs);
+      };
+
+      this._peer.on('open', () => {
+        attemptConnect();
       });
 
-      conn.on('error', (err: any) => {
-        console.error('[Guest] Connection error:', err);
+      this._peer.on('error', (err: any) => {
+        console.error('[Guest] Peer error:', err);
+        if (!settled && err?.type === 'peer-unavailable') {
+          scheduleRetry('Host peer not registered yet');
+          return;
+        }
+        if (!settled) {
+          cleanupTimers();
+          settled = true;
+          this.setStatus('error');
+          reject(err);
+        } else {
+          this.setStatus('error');
+        }
       });
-    });
-
-    this._peer.on('error', (err: any) => {
-      console.error('[Guest] Peer error:', err);
-      this.setStatus('error');
     });
   }
 
@@ -1835,13 +1791,15 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
         availableActions: data.availableActions || this.emptyActions(),
       });
     } else if (msg.type === 'player_disconnected') {
-      // Disconnection notice - mark affected seat as CPU bot locally
       const discPid = msg.seatIndex;
       if (discPid !== undefined) {
-        const players = this._state.players.map((p) =>
-          p.id === discPid ? { ...p, isHuman: false } : p
-        );
-        this.updateState({ players });
+        this._disconnectedPids.add(discPid);
+        if (!this.isQuickMatch) {
+          const players = this._state.players.map((p) =>
+            p.id === discPid ? { ...p, isHuman: false } : p
+          );
+          this.updateState({ players });
+        }
       }
     }
   }
@@ -1849,7 +1807,13 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
   private handleTableSync(data: any) {
     if (!data) return;
 
-    if (data.type === 'qipai') {
+    if (data.type === 'kaiju') {
+      this.dispatchEvent({
+        type: 'game_start',
+        title: data.title || '麻雀ゲーム',
+        players: data.player || this.players.map((p) => p.playerName),
+      });
+    } else if (data.type === 'qipai') {
       if (typeof data.myMenfeng === 'number') {
         this._myMenfeng = data.myMenfeng;
       }
@@ -1878,14 +1842,22 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
       };
 
       const scores = [...(data.defen || [25000, 25000, 25000, 25000])];
-      const players = buildSeatPlayersInfo(this._playerIds, this.players, scores);
+      const players = buildSeatPlayersInfo(
+        this._playerIds,
+        this.players,
+        scores,
+        this._disconnectedPids,
+        this.mySeatIndex,
+        this.isQuickMatch
+      );
 
       let myHand = this._state.myHand;
       if (data.shoupai) {
         this._myShoupai = Majiang.Shoupai.fromString(data.shoupai);
-        const hand = extractHandTiles(this._myShoupai);
-        myHand = { ...this._state.myHand, ...hand };
+        myHand = computeHandInfo(this._myShoupai);
       }
+
+      const doraIndicator = toStandardTile(data.baopai);
 
       this.updateState({
         gameStatus: 'playing',
@@ -1893,13 +1865,19 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
         scores,
         players,
         myHand,
-        doraIndicators: [toStandardTile(data.baopai)],
+        doraIndicators: [doraIndicator],
         discards: [[], [], [], []],
         melds: [[], [], [], []],
         remainingTiles: 70,
         activeTurn: 0,
         roundResult: null,
         availableActions: this.emptyActions(),
+      });
+      this.dispatchEvent({
+        type: 'round_start',
+        round,
+        scores,
+        doraIndicator,
       });
     } else if (data.type === 'zimo') {
       const remaining =
@@ -1922,11 +1900,16 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
 
       if (isSelf && data.p && this._myShoupai) {
         this._myShoupai.zimo(data.p);
-        const hand = extractHandTiles(this._myShoupai);
-        patch.myHand = { ...this._state.myHand, ...hand };
+        patch.myHand = computeHandInfo(this._myShoupai);
       }
 
       this.updateState(patch);
+      this.dispatchEvent({
+        type: 'zimo',
+        player: data.l,
+        tile: data.p ? toStandardTile(data.p) : undefined,
+        remainingTiles: remaining,
+      });
     } else if (data.type === 'dapai') {
       const stdTile = toStandardTile(data.p);
       const isRiichi = data.p.includes('*');
@@ -1965,24 +1948,27 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
 
       if (data.l === this._myMenfeng && this._myShoupai) {
         this._myShoupai.dapai(data.p);
-        const hand = extractHandTiles(this._myShoupai);
-        patch.myHand = { ...this._state.myHand, ...hand };
+        patch.myHand = computeHandInfo(this._myShoupai);
       }
 
       this.updateState(patch);
+      soundManager.playTileDiscard();
+      this.dispatchEvent({
+        type: 'dapai',
+        player: data.l,
+        tile: stdTile,
+        isRiichi,
+        isTsumogiri,
+      });
+      if (isRiichi) {
+        soundManager.playRiichi();
+        this.dispatchEvent({ type: 'riichi_declared', player: data.l });
+      }
     } else if (data.type === 'fulou') {
       const seat = data.l;
       const meldObj = parseMeld(data.m);
 
-      const lastSeat = (seat + '_-=+'.indexOf(data.m.match(/[\+\=\-]/)?.[0] || ' ')) % 4;
-      const newDiscards = this._state.discards.map((row, idx) => {
-        if (idx === lastSeat && row.length > 0) {
-          const updated = [...row];
-          updated[updated.length - 1] = { ...updated[updated.length - 1], isCalled: true };
-          return updated;
-        }
-        return row;
-      });
+      const newDiscards = markCalledDiscard(this._state.discards, seat, data.m);
 
       const newMelds = this._state.melds.map((mList, idx) =>
         idx === seat ? [...mList, meldObj] : mList
@@ -2003,11 +1989,12 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
 
       if (seat === this._myMenfeng && this._myShoupai) {
         this._myShoupai.fulou(data.m);
-        const hand = extractHandTiles(this._myShoupai);
-        patch.myHand = { ...this._state.myHand, ...hand };
+        patch.myHand = computeHandInfo(this._myShoupai);
       }
 
       this.updateState(patch);
+      soundManager.playCall();
+      this.dispatchEvent({ type: 'fulou', player: seat, meld: meldObj });
     } else if (data.type === 'gang') {
       const seat = data.l;
       const meldObj = parseMeld(data.m);
@@ -2035,16 +2022,18 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
 
       if (seat === this._myMenfeng && this._myShoupai) {
         this._myShoupai.gang(data.m);
-        const hand = extractHandTiles(this._myShoupai);
-        patch.myHand = { ...this._state.myHand, ...hand };
+        patch.myHand = computeHandInfo(this._myShoupai);
       }
 
       this.updateState(patch);
+      soundManager.playCall();
+      this.dispatchEvent({ type: 'gang', player: seat, meld: meldObj });
     } else if (data.type === 'kaigang') {
       const dora = toStandardTile(data.baopai);
       this.updateState({
         doraIndicators: [...this._state.doraIndicators, dora],
       });
+      this.dispatchEvent({ type: 'kaigang', doraIndicator: dora });
     } else if (data.type === 'hule') {
       const deltaScores = data.fenpei || [0, 0, 0, 0];
       const newScores = this._state.scores.map((s, idx) => s + (deltaScores[idx] || 0));
@@ -2061,12 +2050,14 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
         isTobi
       );
 
+      soundManager.playWin();
       this.updateState({
         gameStatus: 'round_end',
         scores: newScores,
         roundResult,
         availableActions: this.emptyActions(),
       });
+      this.dispatchEvent({ type: 'round_end', result: roundResult });
     } else if (data.type === 'pingju') {
       const deltaScores = data.fenpei || [0, 0, 0, 0];
       const newScores = this._state.scores.map((s, idx) => s + (deltaScores[idx] || 0));
@@ -2082,12 +2073,14 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
         isGameOver: isTobi,
       };
 
+      soundManager.playRyukyoku();
       this.updateState({
         gameStatus: 'round_end',
         scores: newScores,
         roundResult,
         availableActions: this.emptyActions(),
       });
+      this.dispatchEvent({ type: 'round_end', result: roundResult });
     } else if (data.type === 'jieju') {
       const playerIds = Array.isArray(data.playerIds) ? data.playerIds : this._playerIds;
       const defenByPid: number[] = data.paipu?.defen || [0, 1, 2, 3].map((pid) => {
@@ -2099,15 +2092,24 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
         defenByPid,
         playerIds,
         this.players,
-        this._state.round.gameType
+        this._state.round.gameType,
+        this._disconnectedPids,
+        this.mySeatIndex,
+        this.isQuickMatch
       );
 
+      soundManager.playGameOver();
       this.updateState({
         scores: seatScores,
         finalResult,
         roundResult: this._state.roundResult ? { ...this._state.roundResult, isGameOver: true } : null,
         gameStatus: 'game_over',
         availableActions: this.emptyActions(),
+      });
+      this.dispatchEvent({
+        type: 'game_over',
+        finalScores: seatScores,
+        ranks: finalResult.rankings.map((r) => r.rank),
       });
     }
   }
@@ -2124,13 +2126,21 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
   }
 
   // Guest UI commands
-  public discard(tile: string) {
-    const mjTile = toMajiangTile(tile);
+  private resolveGuestDapai(tile: string, isTsumogiri: boolean, isRiichi: boolean): string {
+    const pseudoPlayer = {
+      shoupai: this._myShoupai,
+      get_dapai: (s: Shoupai) => Majiang.Game.get_dapai(this._rule, s),
+    };
+    return resolveDapaiToken(pseudoPlayer, tile, isTsumogiri, isRiichi);
+  }
+
+  public discard(tile: string, isTsumogiri = false) {
+    const mjTile = this.resolveGuestDapai(tile, isTsumogiri, false);
     this.sendReply({ dapai: mjTile });
   }
 
-  public declareRiichi(tile: string) {
-    const mjTile = toMajiangTile(tile) + '*';
+  public declareRiichi(tile: string, isTsumogiri = false) {
+    const mjTile = this.resolveGuestDapai(tile, isTsumogiri, true);
     this.sendReply({ dapai: mjTile });
   }
 
@@ -2204,31 +2214,38 @@ export class MahjongGuestClient implements PeerMultiplayerSession {
   }
 
   private getInitialState(gameMode: 'tonpuu' | 'hanchan'): MahjongGameState {
-    const initialPlayers: PlayerInfo[] = this.players.map((p, idx) => ({
-      id: idx,
-      name: p.playerName,
-      shortName: p.playerName,
-      seat: SEAT_NAMES[idx],
-      seatIndex: idx,
-      score: 25000,
-      isHuman: p.isHuman,
-      isDealer: idx === 0,
-      isRiichi: false,
-      menzen: true,
-      melds: [],
-      discards: [],
-      handCount: 13,
-      difficulty: p.difficulty,
-      levelLabel: p.levelLabel,
-      title: p.title,
-      avatar: p.avatar || {
-        emoji: p.isHuman ? '👤' : '🤖',
-        bgGradient: 'from-emerald-600 via-teal-700 to-slate-900',
-        ringColor: 'ring-emerald-400',
-        badgeBg: 'bg-emerald-500/20 text-emerald-300',
-        textColor: 'text-emerald-300',
-      },
-    }));
+    const initialPlayers: PlayerInfo[] = [0, 1, 2, 3].map((idx) => {
+      const p = this.players.find((pl) => pl.seatIndex === idx) || this.players[idx];
+      const image =
+        p?.image || (p?.avatarId ? `/characters/${p.avatarId}/idle.webp` : undefined);
+      return {
+        id: idx,
+        name: p?.playerName || `Seat ${SEAT_NAMES[idx]}`,
+        shortName: p?.playerName || `Seat ${SEAT_NAMES[idx]}`,
+        image,
+        seat: SEAT_NAMES[idx],
+        seatIndex: idx,
+        score: 25000,
+        isHuman: this.isQuickMatch ? true : (p?.isHuman ?? false),
+        isLocal: idx === this.mySeatIndex,
+        isDealer: idx === 0,
+        isRiichi: false,
+        menzen: true,
+        melds: [],
+        discards: [],
+        handCount: 13,
+        difficulty: this.isQuickMatch ? undefined : p?.difficulty,
+        levelLabel: this.isQuickMatch ? undefined : p?.levelLabel,
+        title: this.isQuickMatch ? undefined : p?.title,
+        avatar: p?.avatar || {
+          emoji: '👤',
+          bgGradient: 'from-emerald-600 via-teal-700 to-slate-900',
+          ringColor: 'ring-emerald-400',
+          badgeBg: 'bg-emerald-500/20 text-emerald-300',
+          textColor: 'text-emerald-300',
+        },
+      };
+    });
 
     return {
       gameStatus: 'idle',
@@ -2277,6 +2294,9 @@ export async function createHostMultiplayerSession(options: {
   players: MultiplayerPlayer[];
   gameMode: 'tonpuu' | 'hanchan';
   hostPeerId: string;
+  mySeatIndex?: number;
+  isQuickMatch?: boolean;
+  seatNodes?: SeatNodeConfig[];
 }): Promise<MahjongHostAuthority> {
   const hostAuthority = new MahjongHostAuthority(options);
   await hostAuthority.init();
@@ -2290,6 +2310,7 @@ export async function createGuestMultiplayerSession(options: {
   ticketId: string;
   players: MultiplayerPlayer[];
   gameMode: 'tonpuu' | 'hanchan';
+  isQuickMatch?: boolean;
 }): Promise<MahjongGuestClient> {
   const guestClient = new MahjongGuestClient(options);
   await guestClient.connect();

@@ -1,0 +1,11 @@
+name = "mahjong-matchmaker"
+main = "matchmaker-worker.ts"
+compatibility_date = "2026-12-11"
+
+[[durable_objects.bindings]]
+name = "MATCHMAKER_DO"
+class_name = "MatchmakerDurableObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MatchmakerDurableObject"]

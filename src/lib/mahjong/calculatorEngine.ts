@@ -478,17 +478,17 @@ export function calculateHandScore(options: CalculationOptions): ScoreCalculatio
       }
     } else {
       // Tsumo
+      const fenpei = huleResult.fenpei || [0, 0, 0, 0];
       if (isDealer) {
-        // Dealer tsumo: 3 children pay equally
-        const perPlayer = Math.ceil((baseDefen / 3) / 100) * 100 + honba * 100;
+        // Dealer tsumo: 3 children pay equally (fenpei[1..3] already includes honba)
+        const perPlayer = Math.abs(fenpei[1] || fenpei[2] || fenpei[3] || 0);
         tsumoNonDealer = perPlayer;
         paymentSummary = `子3名から各 ${perPlayer.toLocaleString()}点 支払い（オール）`;
       } else {
-        // Non-dealer tsumo: dealer pays ~half, other 2 children pay ~quarter
-        // Calculate based on Majiang fenpei
-        const fenpei = huleResult.fenpei || [0, 0, 0, 0];
-        const dealerPay = Math.abs(fenpei[0]);
-        const nonDealerPay = Math.abs(fenpei[(seatWind + 1) % 4] || 0);
+        // Non-dealer tsumo: dealer (seat 0) pays ~half, other 2 children pay ~quarter
+        const dealerPay = Math.abs(fenpei[0] || 0);
+        const otherChildIdx = [1, 2, 3].find((idx) => idx !== seatWind) ?? 1;
+        const nonDealerPay = Math.abs(fenpei[otherChildIdx] || 0);
 
         tsumoDealer = dealerPay;
         tsumoNonDealer = nonDealerPay;

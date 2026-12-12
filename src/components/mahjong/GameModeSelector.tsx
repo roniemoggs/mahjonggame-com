@@ -70,9 +70,9 @@ export const GameModeSelector: React.FC<GameModeSelectorProps> = ({
       <div className="space-y-6">
         {/* Difficulty Selection */}
         <div>
-          <label className="block text-xs uppercase tracking-widest text-[#d4af6a] font-bold mb-2.5">
+          <h3 className="block text-xs uppercase tracking-widest text-[#d4af6a] font-bold mb-2.5 bg-transparent border-0">
             {isEn ? 'Difficulty' : '難易度'}
-          </label>
+          </h3>
           <div className="grid grid-cols-3 gap-2.5">
             {[
               {
@@ -115,9 +115,9 @@ export const GameModeSelector: React.FC<GameModeSelectorProps> = ({
 
         {/* Game Length Selection */}
         <div>
-          <label className="block text-xs uppercase tracking-widest text-[#d4af6a] font-bold mb-2.5">
+          <h3 className="block text-xs uppercase tracking-widest text-[#d4af6a] font-bold mb-2.5 bg-transparent border-0">
             {isEn ? 'Game Length' : '対局形式'}
-          </label>
+          </h3>
           <div className="grid grid-cols-2 gap-3">
             {[
               {
